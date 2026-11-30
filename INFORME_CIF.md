@@ -12,7 +12,7 @@ Implementación del método del artículo *Contextual Isolation Forests: Context
   - **Preparación de datos:** procesado de características, valores nulos y contextos, en el orden de la Fig. 1.
   - **Explicabilidad por contexto:** IF global y por partición, RI, II, Tabla 5 y Fig. 9.
 
-  Hay 123 pruebas automáticas, todas superadas. Un caso con semilla fija sobre datos reales da en la aplicación exactamente los mismos números que por consola.
+  Hay 129 pruebas automáticas, todas superadas. Un caso con semilla fija sobre datos reales da en la aplicación exactamente los mismos números que por consola.
 - **Los valores nulos se tratan fuera de la herramienta**, como indicó el tutor. Si al CSV le falta algún dato, la herramienta dice en qué registros («En el registro 42589 faltan datos») y no deja seguir, porque el Isolation Forest no puede ejecutarse con datos incompletos. Ya no rellena huecos.
 - **Cada fila se identifica por su número de registro**, como indicó el tutor. Se puede cargar una tabla sin columna de fecha (como la pestaña 3 del Excel), elegir un rango de registros y los resultados dicen «Registro 960».
 - **Z-score opcional**, como pidió el tutor para comparar con otros algoritmos usando el mismo dataset: se puede normalizar, guardar el dataset normalizado, guardar la media y la desviación de cada columna y aplicarlas a otros datos (febrero con las de enero). Al Isolation Forest no le cambia las anomalías.
@@ -28,7 +28,8 @@ Implementación del método del artículo *Contextual Isolation Forests: Context
 | Sin z-score | **Z-score opcional** con parámetros que se guardan y se cargan (D23 a D25) |
 | `12,5` (coma decimal, como exporta Excel en español) se tomaba como texto | Se lee como número (D26) |
 | Para volver a cargar los datos había que pivotar otra vez el CSV largo | Botón para guardar el dataset en columnas y cargarlo como «Una tabla ya hecha» (solo si no le faltan datos) |
-| 89 pruebas | 123 pruebas |
+| Apartado «Global y particiones» | **Histograma de scores** en barras de 0,01, del IF global o de una partición, con el umbral (D29) |
+| 89 pruebas | 129 pruebas |
 
 ---
 
@@ -52,10 +53,11 @@ Es una aplicación web (Angular) que funciona entera en el navegador, sin servid
    Se puede filtrar por tipo de medida, sensor o aulario sin volver a leer el CSV.
 3. **Contextos.** Un contexto es un punto de vista (por ejemplo "por tipo de suministro" o "por edificio") y sus particiones son grupos de columnas. Se pueden crear a mano o automáticamente por tipo.
 4. **Ajustes.** Parámetros del Isolation Forest y semilla.
-5. **Resultados.** Un resumen (registros y anomalías globales) y cinco pestañas. Cada fila se identifica por su número de registro:
+5. **Resultados.** Un resumen (registros y anomalías globales) y seis pestañas. Cada fila se identifica por su número de registro:
    - la tabla CIF (como la Tabla 5), entera y por páginas, ordenada por score (o por registro, II o RI), con filtros y «Ir al registro»;
    - el mapa RI–II (Fig. 9), con los cortes de RI e II que deciden qué es anomalía CIF;
    - el score en el tiempo;
+   - el histograma de scores (del IF global o de una partición), con el umbral marcado;
    - la comparación de contextos;
    - las descargas.
 
@@ -99,7 +101,7 @@ Las fases se aplican en el orden de la Fig. 1: primero el procesado y al final l
 
 ## 4. Cómo se ha comprobado que es correcto
 
-Hay 123 pruebas automáticas en `cif/pruebas/`. Se ejecutan con `npm test` en unos segundos y todas usan semillas fijas, así que dan siempre los mismos números. La carpeta `pruebas/` no se sube a git.
+Hay 129 pruebas automáticas en `cif/pruebas/`. Se ejecutan con `npm test` en unos segundos y todas usan semillas fijas, así que dan siempre los mismos números. La carpeta `pruebas/` no se sube a git.
 
 | Prueba | Qué comprueba | Resultado |
 |---|---|---|
@@ -112,6 +114,7 @@ Hay 123 pruebas automáticas en `cif/pruebas/`. Se ejecutan con `npm test` en un
 | **G · Datos en columnas y celdas vacías** | Guardar el dataset y volver a cargarlo da lo mismo que el CSV largo; tabla sin columna de fecha (como la pestaña 3); el aviso de celdas vacías (registro, columnas, total, filas vacías del final) | Todas correctas |
 | **H · Rango de registros** | Enero (1–8928) da 8.928 filas; febrero empieza en el registro 8929; en el CSV largo, un hueco fuera del rango no bloquea; los resultados y el CSV llevan el registro original | Todas correctas |
 | **I · Z-score** | Mismos números que `StandardScaler` de scikit-learn; media 0 y desviación 1; febrero con los parámetros de enero; guardar y cargar los parámetros y el dataset normalizado da los mismos números cifra a cifra; con la misma semilla, el CIF da las mismas anomalías con y sin z-score | Todas correctas |
+| **J · Histograma** | Barras de 0,01 del score mínimo al máximo con bordes redondos; un score justo en un borde (0,43) cuenta en la barra de la derecha; las barras vacías del medio se dejan; las anomalías de cada barra son las de score mayor (no igual) que el umbral; las barras suman todos los registros | Todas correctas |
 
 **Comprobación en la aplicación.** Hecha antes de quitar el relleno de huecos: hoy esos dos ficheros ya no se pueden analizar enteros porque les faltan datos (apartado 5.3). Se cargaron juntos los dos ficheros de 3 meses, con el contexto automático por tipo (2 particiones: agua con 75 columnas y electricidad con 128), 10 árboles y semilla 1. La pantalla dio exactamente lo calculado por consola:
 
@@ -231,6 +234,7 @@ Las 9.040 celdas vacías están en 949 registros, en 8 tramos:
 | **D26** | Se acepta la **coma decimal** (`12,5`, `1,72E-02`): si hay una sola coma y ningún punto, la coma es el decimal. No se acepta separador de miles | Excel en español guarda los CSV con `;` y coma decimal. Los formatos del Excel del tutor (General y `0.0000`) no ponen separador de miles | Exigir punto decimal |
 | **D27** | El **score medio** del resumen por partición es el de **sus anomalías** (los scores que pasan el umbral), no el de todos los registros. Si la partición no tiene ninguna, en blanco | Lo indicó el tutor | Media de todos los registros |
 | **D28** | **Anomalía CIF:** RI mayor que un corte **e** II mayor que otro. Los cortes se cambian en el mapa y van en el JSON. Por defecto, RI 0,25 (el del artículo) e **II en el umbral del IF** (0,70), porque II es la media de scores que superan el umbral y siempre es mayor que él. No tiene por qué coincidir con la anomalía global: tabla y CSV llevan las dos | Lo indicó el tutor: «se fija un RI y un II en la gráfica y los que tienen RI e II superior son anomalías». Los valores por defecto están pendientes de confirmar | II en 0, como el artículo (con la media no separaría nada) |
+| **D29** | **Histograma de scores** en lugar del apartado «Global y particiones»: barras de **0,01** que van del score **mínimo al máximo**, no de 0 a 1. Se elige el score del IF global (por defecto) o el de una partición. El umbral se marca con una línea y cada barra separa en rojo los registros que lo superan | Lo indicó el tutor («con el rango de scores máx y mín, con división de 0,01»). Probado con la pestaña 3 (registros 15909–25368) y con los datos de CAISE: entre 24 y 45 barras, ninguna vacía. Con barras de 0,1 saldrían 4 o 5 y en una caería el 70 % de los registros. Qué score enseñar y la línea del umbral no los concretó el tutor | Barras de 0,1 entre 0 y 1; solo el score global |
 
 ---
 
@@ -284,7 +288,7 @@ Dentro de `cif/`:
 | Comando | Qué hace |
 |---|---|
 | `npm start` | Abre la herramienta en el navegador (http://localhost:4200) |
-| `npm test` | Ejecuta las 123 pruebas |
+| `npm test` | Ejecuta las 129 pruebas |
 | `npm run comparar` | Compara el IF de Emilia con el IF propio (por defecto con `datasets/ConsumoAgua.csv`; otro fichero: `npm run comparar -- datasets/Solar.csv`) |
 
 Los datasets van en `cif/datasets/`. Ni los datasets ni las pruebas se suben a git (D12): para repetir las pruebas hay que copiar aparte la carpeta `cif/pruebas/`, y `npm run comparar` necesita además la carpeta `isolation-forest-propio/` al lado de `cif/`.
@@ -302,6 +306,7 @@ Los datasets van en `cif/datasets/`. Ni los datasets ni las pruebas se suben a g
 | `contextos.ts` | Contextos, particiones y su validación |
 | `aplicar-isolation-forest.ts` | Parámetros y llamada al IF de Emilia con semilla |
 | `semilla.ts` | Generador con semilla y sustitución temporal de `Math.random` |
+| `histograma.ts` | Barras del histograma de scores (0,01 del mínimo al máximo) |
 | `cif.ts` | El CIF: IF global, IF por partición, RI, II, columnas constantes y exportación |
 | `configuracion.ts` | JSON de configuración (guardar y cargar) |
 | `../lib/isolation-forest/` | Isolation Forest de Emilia Rouanet, **sin modificar** |

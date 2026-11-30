@@ -31,10 +31,11 @@ Abre http://localhost:4200. La aplicación es un asistente de cinco pasos; la ba
 2. **Preparar.** Rango de registros, procesado de características (ver «Preparación de datos»), z-score opcional (ver «Normalización z-score») y revisión de la tabla resultante. Si quieres, filtra las lecturas por tipo de medida (`name`), aulario (`alias`) o sensor (`uid`). Nada de esto vuelve a leer el CSV.
 3. **Contextos.** Un contexto es una forma de mirar la instalación (por tipo, por edificio…) y sus particiones son los grupos de sensores que salen al mirarla así. Se pueden crear a mano o con «Contexto automático por tipo de medida». Sin contextos solo se calcula el IF global, sin RI ni II.
 4. **Ajustes.** Parámetros del Isolation Forest y semilla.
-5. **Resultados.** Resumen arriba (registros y anomalías globales) y cinco pestañas. Cada fila se identifica por su número de registro:
+5. **Resultados.** Resumen arriba (registros y anomalías globales) y seis pestañas. Cada fila se identifica por su número de registro:
    - **Tabla:** la tabla CIF, como la Tabla 5 del artículo, entera: todas las filas (por páginas) y todas las columnas del CSV de resultados. Por defecto, por score del IF global; se puede ordenar por número de registro, II o RI, filtrar e ir directamente a un registro.
    - **Mapa RI–II:** un círculo por cada registro que es anomalía en alguna partición, según su II (horizontal) y su RI (vertical); el tamaño es el score global. Se fijan un corte de RI y otro de II: los que quedan por encima de los dos son **anomalías CIF** (rojos) y el resto no (verdes). No tienen por qué coincidir con las anomalías globales.
    - **En el tiempo:** score global por número de registro.
+   - **Histograma:** cuántos registros tienen cada score, en barras de 0,01 que van del score más bajo al más alto. Se elige el score del IF global o el de una partición. El umbral va marcado con una línea y los registros que lo superan salen en rojo.
    - **Contextos:** comparación de contextos y particiones.
    - **Descargas:** tabla, resumen por partición y configuración.
 
@@ -184,6 +185,7 @@ src/app/
 │       ├── contextos.ts                 contextos, particiones y su validación
 │       ├── semilla.ts                   generador con semilla y sustitución de Math.random
 │       ├── cortes.ts                    cortes de RI e II y anomalía CIF
+│       ├── histograma.ts                barras del histograma de scores
 │       ├── aplicar-isolation-forest.ts  parámetros y llamada al IF de Emilia
 │       ├── cif.ts                       IF global, IF por partición, RI, II y exportación
 │       └── configuracion.ts             JSON de configuración (guardar y cargar)
@@ -197,7 +199,7 @@ src/app/
 ├── resultados/                          resumen y pestañas (paso 5)
 ├── tabla-cif/                           tabla CIF
 ├── comparacion-particiones/             comparación de contextos y particiones
-└── graficos/                            gráficos en SVG hechos a mano (líneas y burbujas)
+└── graficos/                            gráficos en SVG hechos a mano (líneas, burbujas e histograma)
 ```
 
 Los gráficos no usan librería a propósito:

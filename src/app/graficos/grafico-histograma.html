@@ -1,0 +1,174 @@
+<!-- relative: el recuadro con los valores se coloca encima del dibujo -->
+<div class="relative">
+  <!-- tabindex="0": se puede llegar con el tabulador y moverse con las flechas -->
+  <svg
+    #svg
+    class="block w-full touch-none rounded"
+    [attr.viewBox]="'0 0 ' + ANCHO + ' ' + alto()"
+    role="img"
+    tabindex="0"
+    [attr.aria-label]="
+      descripcion() + '. Usa las flechas izquierda y derecha para recorrer las barras.'
+    "
+    (pointermove)="alMover($event)"
+    (pointerleave)="activa.set(null)"
+    (keydown)="alPulsar($event)"
+    (blur)="activa.set(null)"
+  >
+    <!-- Rejilla y marcas del eje y -->
+    @for (m of marcasY(); track m) {
+      <line
+        [attr.x1]="margen.izquierda"
+        [attr.x2]="ANCHO - margen.derecha"
+        [attr.y1]="py()(m)"
+        [attr.y2]="py()(m)"
+        stroke="var(--grafico-rejilla)"
+      />
+      <text
+        class="grafico-texto"
+        [attr.x]="margen.izquierda - 8"
+        [attr.y]="py()(m) + 4"
+        text-anchor="end"
+      >
+        {{ numero(m) }}
+      </text>
+    }
+    <!-- Marcas del eje x -->
+    @for (m of marcasX(); track m) {
+      <text
+        class="grafico-texto"
+        [attr.x]="px()(m)"
+        [attr.y]="alto() - margen.abajo + 16"
+        text-anchor="middle"
+      >
+        {{ dosDecimales(m) }}
+      </text>
+    }
+    <!-- Nombres de los ejes -->
+    <text
+      class="grafico-texto"
+      [attr.x]="(margen.izquierda + ANCHO - margen.derecha) / 2"
+      [attr.y]="alto() - 6"
+      text-anchor="middle"
+    >
+      Score
+    </text>
+    <text
+      class="grafico-texto"
+      [attr.transform]="
+        'translate(13 ' + (alto() - margen.abajo + margen.arriba) / 2 + ') rotate(-90)'
+      "
+      text-anchor="middle"
+    >
+      Registros
+    </text>
+
+    <!-- Las barras: abajo las que no son anomalía, encima las que sí -->
+    @for (r of rectangulos(); track $index) {
+      <rect
+        [attr.x]="r.x"
+        [attr.y]="r.normales.y"
+        [attr.width]="r.ancho"
+        [attr.height]="r.normales.alto"
+        fill="var(--serie-1)"
+        [attr.opacity]="activa() === null || activa() === $index ? 1 : 0.6"
+      />
+      <rect
+        [attr.x]="r.x"
+        [attr.y]="r.anomalias.y"
+        [attr.width]="r.ancho"
+        [attr.height]="r.anomalias.alto"
+        fill="var(--anomalia)"
+        [attr.opacity]="activa() === null || activa() === $index ? 1 : 0.6"
+      />
+    }
+
+    <!-- Umbral: línea vertical con su texto -->
+    <line
+      [attr.x1]="px()(umbral())"
+      [attr.x2]="px()(umbral())"
+      [attr.y1]="margen.arriba"
+      [attr.y2]="alto() - margen.abajo"
+      stroke="#334155"
+      stroke-width="1.5"
+      stroke-dasharray="6 4"
+    />
+    <!-- En la parte derecha, el texto va a la izquierda de la línea para no salirse -->
+    <text
+      class="grafico-etiqueta"
+      [attr.x]="px()(umbral()) + (umbralALaDerecha() ? -6 : 6)"
+      [attr.y]="margen.arriba + 12"
+      [attr.text-anchor]="umbralALaDerecha() ? 'end' : 'start'"
+    >
+      Umbral {{ umbral() }}
+    </text>
+  </svg>
+
+  <!-- Recuadro con los valores de la barra. pointer-events-none para que no estorbe al ratón -->
+  @if (detalle(); as d) {
+    <div
+      class="pointer-events-none absolute top-1 z-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-md"
+      [style.left.%]="d.aLaIzquierda ? null : (d.posicion / ANCHO) * 100 + 2"
+      [style.right.%]="d.aLaIzquierda ? 100 - (d.posicion / ANCHO) * 100 + 2 : null"
+    >
+      <p class="font-medium text-slate-900">
+        Score {{ dosDecimales(d.barra.desde) }} – {{ dosDecimales(d.barra.hasta) }}
+      </p>
+      <p class="whitespace-nowrap text-slate-700">
+        Registros: <strong class="tabular-nums">{{ numero(d.barra.cuenta) }}</strong>
+      </p>
+      @if (d.barra.anomalias > 0) {
+        <p class="flex items-center gap-2 whitespace-nowrap text-slate-700">
+          <span
+            class="h-2 w-2 rounded-full"
+            style="background-color: var(--anomalia)"
+            aria-hidden="true"
+          ></span>
+          Anomalías: <strong class="tabular-nums">{{ numero(d.barra.anomalias) }}</strong>
+        </p>
+      }
+    </div>
+  }
+</div>
+
+<!-- Leyenda -->
+<p class="mt-1 flex flex-wrap gap-4 text-sm text-slate-700">
+  <span class="flex items-center gap-2">
+    <span class="h-3 w-3 rounded-sm" style="background-color: var(--serie-1)" aria-hidden="true"></span>
+    No es anomalía
+  </span>
+  <span class="flex items-center gap-2">
+    <span class="h-3 w-3 rounded-sm" style="background-color: var(--anomalia)" aria-hidden="true"></span>
+    Anomalía (score &gt; {{ umbral() }})
+  </span>
+</p>
+
+<!-- Los mismos datos en una tabla -->
+<details class="mt-2 text-sm">
+  <summary class="enlace inline-block">Ver los datos en una tabla</summary>
+  <div class="mt-2 max-h-64 overflow-auto rounded-lg border border-slate-200">
+    <table class="tabla">
+      <caption class="sr-only">
+        {{
+          descripcion()
+        }}
+      </caption>
+      <thead class="sticky top-0 bg-slate-100">
+        <tr>
+          <th scope="col">Score</th>
+          <th scope="col" class="!text-right">Registros</th>
+          <th scope="col" class="!text-right">Anomalías</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of barras(); track b.desde) {
+          <tr>
+            <td class="tabular-nums">{{ dosDecimales(b.desde) }} – {{ dosDecimales(b.hasta) }}</td>
+            <td class="text-right tabular-nums">{{ numero(b.cuenta) }}</td>
+            <td class="text-right tabular-nums">{{ numero(b.anomalias) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>

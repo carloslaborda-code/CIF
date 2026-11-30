@@ -158,8 +158,17 @@ export class PaginaPrincipal {
   } | null>(null);
   /** Error al leer un fichero de parámetros. */
   protected readonly errorParametros = signal<string | null>(null);
-  /** Rango de registros que se analiza (rango.ts). Con los dos formatos. */
+  /**
+   * Rango de entrenamiento (rango.ts): con él se construyen los árboles y se
+   * calcula el z-score. Si no hay rango de ejecución, es también lo que se analiza.
+   */
   protected readonly rango = signal<RangoRegistros>(SIN_RANGO);
+  /**
+   * Rango de ejecución: los registros que se analizan con los árboles del
+   * entrenamiento, sin reconstruirlos (lo pidió el tutor: entrenar con enero y
+   * analizar febrero). null = se analiza lo mismo que se entrena.
+   */
+  protected readonly rangoEjecucion = signal<RangoRegistros | null>(null);
   protected readonly esSinRango = esSinRango;
   /** Alias (aulario) de cada columna de la tabla fusionada, para el editor de contextos. */
   protected readonly etiquetas = signal<Record<string, string>>({});
@@ -168,6 +177,11 @@ export class PaginaPrincipal {
   /** La tabla que se analiza: tipos pivotados por separado, alineados y preparados
    *  (o el CSV ya pivotado y preparado). Sin huecos: si faltan datos, es null y hay error. */
   protected readonly fusion = signal<TablaFusionada | null>(null);
+  /**
+   * La tabla del rango de ejecución, preparada igual que `fusion`. null si no
+   * hay rango de ejecución o si ha dado error (está en `error`).
+   */
+  protected readonly fusionEjecucion = signal<TablaFusionada | null>(null);
   /** Origen con el que se ha generado `fusion`. */
   // Va aparte de `origen` porque el usuario puede cambiar el selector después de procesar.
   protected readonly origenProcesado = signal<OrigenDatos>('largo');
@@ -336,6 +350,7 @@ export class PaginaPrincipal {
     this.etiquetas.set({});
     this.tabla.set(null);
     this.fusion.set(null);
+    this.fusionEjecucion.set(null);
     this.avisoDataset.set(null);
     this.quitarCalculos();
     this.error.set(null);
@@ -470,6 +485,7 @@ export class PaginaPrincipal {
     // Lo de antes ya no vale; las lecturas sí, para poder cambiar el filtro.
     this.tabla.set(null);
     this.fusion.set(null);
+    this.fusionEjecucion.set(null);
     // Con otro filtro el dataset es otro: el aviso de antes ya no vale.
     this.avisoDataset.set(null);
     this.quitarCalculos();
@@ -486,7 +502,10 @@ export class PaginaPrincipal {
     const preparacion = this.preparacionPara(p.timestamp);
     try {
       this.fusion.set(fusionar(filtradas, p.timestamp, preparacion, this.rango()));
+      this.prepararEjecucion((r) => fusionar(filtradas, p.timestamp, preparacion, r));
     } catch (e) {
+      // Si falla la de ejecución, tampoco se deja la de entrenamiento: o las dos o ninguna.
+      this.fusion.set(null);
       this.error.set(e instanceof Error ? e.message : String(e));
       return;
     }
@@ -500,15 +519,36 @@ export class PaginaPrincipal {
     this.quitarCalculos();
     this.error.set(null);
     this.fusion.set(null);
+    this.fusionEjecucion.set(null);
     this.columnasBase.set(cargada.ids);
     const preparacion = this.preparacionPara(cargada.columnaTimestamp, cargada.sinFecha);
     try {
       this.fusion.set(prepararTablaPivotada(cargada, preparacion, this.rango()));
+      this.prepararEjecucion((r) => prepararTablaPivotada(cargada, preparacion, r));
     } catch (e) {
+      this.fusion.set(null);
       this.error.set(e instanceof Error ? e.message : String(e));
       return;
     }
     this.preparacionProcesada.set(preparacion);
+  }
+
+  /**
+   * Prepara la tabla del rango de ejecución con la misma función que la de
+   * entrenamiento. Si da error (un hueco, un registro que no existe), lo lanza
+   * diciendo que es del rango de ejecución.
+   */
+  private prepararEjecucion(preparar: (rango: RangoRegistros) => TablaFusionada): void {
+    const rango = this.rangoEjecucion();
+    if (!rango) {
+      this.fusionEjecucion.set(null);
+      return;
+    }
+    try {
+      this.fusionEjecucion.set(preparar(rango));
+    } catch (e) {
+      throw new Error(`Rango de ejecución: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   /**
@@ -548,13 +588,18 @@ export class PaginaPrincipal {
   });
 
   /**
-   * La tabla preparada normalizada con z-score y los parámetros usados: los de
-   * estos datos o los cargados, según modoZscore. null sin z-score o sin tabla.
-   * Si no se puede normalizar (por ejemplo, a los parámetros cargados les falta
-   * una columna), error y tabla null.
+   * La tabla preparada normalizada con z-score y los parámetros usados: los del
+   * rango de entrenamiento o los cargados, según modoZscore. null sin z-score o
+   * sin tabla. Si no se puede normalizar (por ejemplo, a los parámetros cargados
+   * les falta una columna), error y tabla null.
+   *
+   * Como indicó el tutor, la media y la desviación salen solo del rango de
+   * entrenamiento, y el de ejecución se normaliza con esos mismos números.
    */
   protected readonly normalizada = computed<{
     tabla: TablaPivotada | null;
+    /** La del rango de ejecución, normalizada con los mismos parámetros. null si no hay. */
+    tablaEjecucion: TablaPivotada | null;
     parametros: ParametrosNormalizacion;
     /** Columnas de los parámetros cargados que no están en la tabla. */
     columnasSinUsar: string[];
@@ -572,10 +617,18 @@ export class PaginaPrincipal {
       const parametros =
         this.modoZscore() === 'cargados' ? cargados!.parametros : calcularParametros(f);
       const r = normalizar(f, parametros);
-      return { tabla: r.tabla, parametros, columnasSinUsar: r.columnasSinUsar, error: null };
+      const ejecucion = this.fusionEjecucion();
+      return {
+        tabla: r.tabla,
+        tablaEjecucion: ejecucion ? normalizar(ejecucion, parametros).tabla : null,
+        parametros,
+        columnasSinUsar: r.columnasSinUsar,
+        error: null,
+      };
     } catch (e) {
       return {
         tabla: null,
+        tablaEjecucion: null,
         parametros: [],
         columnasSinUsar: [],
         error: e instanceof Error ? e.message : String(e),
@@ -584,12 +637,18 @@ export class PaginaPrincipal {
   });
 
   /**
-   * La tabla que recibe el CIF: la preparada o, con z-score, la
+   * La tabla con la que se entrena el CIF: la preparada o, con z-score, la
    * normalizada. null si no hay tabla o si el z-score ha dado error.
    */
   protected readonly tablaAnalizar = computed<TablaPivotada | null>(() => {
     const n = this.normalizada();
     return n ? n.tabla : this.fusion();
+  });
+
+  /** La tabla del rango de ejecución, igual que tablaAnalizar. null si no hay rango de ejecución. */
+  protected readonly tablaEjecucion = computed<TablaPivotada | null>(() => {
+    const n = this.normalizada();
+    return n ? n.tablaEjecucion : this.fusionEjecucion();
   });
 
   /** Columnas constantes (desviación 0): con z-score quedan a 0. */
@@ -678,8 +737,31 @@ export class PaginaPrincipal {
     this.rango.set(rango);
     this.rehacerTabla(
       esSinRango(rango)
-        ? 'Rango quitado: se analiza toda la tabla.'
-        : `Rango aplicado: del registro ${rango.desde ?? 1} al ${rango.hasta ?? 'último'}.`,
+        ? 'Rango de entrenamiento quitado: se entrena con toda la tabla.'
+        : `Rango de entrenamiento aplicado: del registro ${rango.desde ?? 1} al ${rango.hasta ?? 'último'}.`,
+    );
+  }
+
+  /**
+   * Activa o quita el rango de ejecución. Al activarlo empieza en toda la tabla
+   * (SIN_RANGO), y se ajusta con su panel.
+   */
+  protected cambiarEjecucionAparte(activo: boolean): void {
+    this.rangoEjecucion.set(activo ? { ...SIN_RANGO } : null);
+    this.rehacerTabla(
+      activo
+        ? 'Rango de ejecución activado: se analiza toda la tabla con los árboles del entrenamiento.'
+        : 'Rango de ejecución quitado: se analiza lo mismo que se entrena.',
+    );
+  }
+
+  /** Se llama desde el panel del rango de ejecución. */
+  protected aplicarRangoEjecucion(rango: RangoRegistros): void {
+    this.rangoEjecucion.set(rango);
+    this.rehacerTabla(
+      esSinRango(rango)
+        ? 'Rango de ejecución: se analiza toda la tabla.'
+        : `Rango de ejecución aplicado: del registro ${rango.desde ?? 1} al ${rango.hasta ?? 'último'}.`,
     );
   }
 
@@ -794,7 +876,13 @@ export class PaginaPrincipal {
     this.errorCif.set(null);
     await new Promise((seguir) => setTimeout(seguir, 30));
     try {
-      const resultado = ejecutarCif(tabla, this.parametrosIF, this.contextos);
+      // Con rango de ejecución, los árboles se entrenan con `tabla` y puntúan la de ejecución.
+      const resultado = ejecutarCif(
+        tabla,
+        this.parametrosIF,
+        this.contextos,
+        this.tablaEjecucion() ?? undefined,
+      );
       this.resultadoCif.set(resultado);
       this.anuncio.set(
         `CIF calculado: ${resultado.numAnomalias} anomalías globales de ${resultado.filas.length} registros. Paso 5, resultados.`,
@@ -841,6 +929,7 @@ export class PaginaPrincipal {
       columnas: this.parametrosLeidos() ?? { ...this.parametros },
       filtro: this.filtro(),
       rango: this.rango(),
+      rangoEjecucion: this.rangoEjecucion(),
       zscore: this.configuracionZscore(),
       // Las operaciones que se usaron.
       preparacion: {
@@ -913,6 +1002,7 @@ export class PaginaPrincipal {
       }
       this.filtro.set(c.filtro);
       this.rango.set(c.rango);
+      this.rangoEjecucion.set(c.rangoEjecucion);
       this.zscore.set(c.zscore.activo);
       this.modoZscore.set(c.zscore.modo);
       if (c.zscore.modo === 'cargados' && c.zscore.parametros) {

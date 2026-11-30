@@ -31,6 +31,16 @@
   <strong class="text-slate-900">{{ resultado().semilla }}</strong> ·
   {{ resultado().particiones.length }} particiones en {{ resultado().contextos.length }}
   {{ resultado().contextos.length === 1 ? 'contexto' : 'contextos' }}.
+  @if (resultado().entrenamiento; as e) {
+    Árboles entrenados con los registros
+    <strong class="text-slate-900">{{ e.desde }}–{{ e.hasta }}</strong>; se analizan los
+    registros
+    <strong class="text-slate-900"
+      >{{ resultado().filas[0].registro }}–{{
+        resultado().filas[resultado().filas.length - 1].registro
+      }}</strong
+    >.
+  }
   @if (!semillaFijada()) {
     <button type="button" class="enlace" (click)="fijarSemilla.emit(resultado().semilla)">
       Fijar esta semilla para repetirlo
@@ -160,6 +170,32 @@
           [lineasH]="lineaUmbral()"
           [marcas]="marcasTiempo()"
           [alto]="300"
+        />
+      </div>
+    }
+
+    @case ('histograma') {
+      <div class="max-w-3xl">
+        <h3 class="text-base font-semibold text-slate-900">Histograma de scores</h3>
+        <p class="ayuda">
+          Cuántos registros tienen cada score, en barras de 0,01 que van del score más bajo al
+          más alto. La línea es el umbral ({{ resultado().umbral }}): en rojo, los registros que
+          lo superan.
+        </p>
+      </div>
+      <label class="etiqueta">
+        Score
+        <select class="campo !w-auto" [(ngModel)]="scoreHistograma">
+          @for (o of opcionesHistograma(); track o.valor) {
+            <option [ngValue]="o.valor">{{ o.texto }}</option>
+          }
+        </select>
+      </label>
+      <div class="max-w-4xl">
+        <app-grafico-histograma
+          [descripcion]="'Histograma del score ' + nombreHistograma() + ', en barras de 0,01, con el umbral'"
+          [barras]="barrasHistograma()"
+          [umbral]="resultado().umbral"
         />
       </div>
     }

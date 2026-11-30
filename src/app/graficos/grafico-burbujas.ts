@@ -37,7 +37,19 @@ export class GraficoBurbujas {
 
   protected readonly ANCHO = 640;
   protected readonly ALTO = 400;
-  protected readonly margen = { arriba: 16, derecha: 20, abajo: 48, izquierda: 58 };
+  /** Radio de los círculos: del score global más bajo al más alto. */
+  private readonly RADIO_MIN = 4;
+  private readonly RADIO_MAX = 20;
+  /**
+   * Arriba y a la derecha cabe un círculo entero (más 4 de aire): con RI = 1 o
+   * II = 1 el círculo está centrado en el borde y, si no, se cortaría.
+   */
+  protected readonly margen = {
+    arriba: this.RADIO_MAX + 4,
+    derecha: this.RADIO_MAX + 4,
+    abajo: 48,
+    izquierda: 58,
+  };
   /** Marcas de los ejes, como en la figura (de 0,2 en 0,2 empezando en -0,1 y 0,1). */
   protected readonly marcasX = [-0.1, 0.1, 0.3, 0.5, 0.7, 0.9];
   protected readonly marcasY = [0.1, 0.3, 0.5, 0.7, 0.9];
@@ -59,7 +71,7 @@ export class GraficoBurbujas {
     const filas = this.conIi();
     const cortes = this.cortes();
     const { min, max } = extremos(this.filas().map((f) => f.score));
-    const radioDe = escalaLineal(min, max, 4, 20);
+    const radioDe = escalaLineal(min, max, this.RADIO_MIN, this.RADIO_MAX);
     return (
       filas
         .map((fila) => ({

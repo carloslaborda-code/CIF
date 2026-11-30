@@ -79,23 +79,30 @@ export function elegirSemilla(p: ParametrosIsolationForest): number {
 }
 
 /**
- * Entrena el bosque de Emilia con los puntos y devuelve el score de cada uno,
- * en el mismo orden. Todo lo aleatorio sale de la semilla (ver semilla.ts).
+ * Entrena el bosque de Emilia con `puntos` y devuelve el score de cada punto de
+ * `aPuntuar`, en el mismo orden. Sin `aPuntuar`, puntúa los mismos con los que
+ * entrena. Todo lo aleatorio sale de la semilla (ver semilla.ts).
  *
- * Al bosque se le pasa como muestra min(tamanoMuestra, nº de puntos), igual
- * que en el IF original: su score normaliza con c(tamaño de muestra), y si le
- * pidiéramos 256 con 47 filas los scores saldrían más bajos de lo que tocan.
+ * Entrenar con unos y puntuar otros es lo que pidió el tutor: los árboles se
+ * construyen con datos que se dan por buenos (enero) y miden cuánto se aparta
+ * de eso lo que se analiza (febrero).
+ *
+ * Al bosque se le pasa como muestra min(tamanoMuestra, nº de puntos de
+ * entrenamiento), igual que en el IF original: su score normaliza con c(tamaño
+ * de muestra), y si le pidiéramos 256 con 47 filas los scores saldrían más bajos
+ * de lo que tocan.
  */
 export function puntuarConSemilla(
   puntos: number[][],
   p: ParametrosIsolationForest,
   semilla: number,
+  aPuntuar: number[][] = puntos,
 ): number[] {
   const muestra = Math.min(p.tamanoMuestra, puntos.length);
   return conSemilla(semilla, () => {
     const bosque = new iForest(p.numArboles, muestra);
     bosque.fit(puntos);
-    return bosque.calculateScores(puntos);
+    return bosque.calculateScores(aPuntuar);
   });
 }
 

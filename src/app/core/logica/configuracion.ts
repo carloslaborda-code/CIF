@@ -56,8 +56,16 @@ export interface ConfiguracionCif {
   columnas: ParametrosColumnas | null;
   /** Filtro de lecturas por tipo, sensor y aulario (solo formato largo). */
   filtro: FiltroLecturas;
-  /** Rango de registros (rango.ts). SIN_RANGO en ficheros antiguos. */
+  /**
+   * Rango de entrenamiento (rango.ts): con él se construyen los árboles y se
+   * calcula el z-score. SIN_RANGO en ficheros antiguos.
+   */
   rango: RangoRegistros;
+  /**
+   * Rango de ejecución: los registros que se analizan con los árboles del
+   * entrenamiento. null si se analiza lo mismo que se entrena (y en ficheros antiguos).
+   */
+  rangoEjecucion: RangoRegistros | null;
   /** Procesado de características. */
   preparacion: Preparacion;
   /** Normalización z-score. SIN_ZSCORE en ficheros antiguos. */
@@ -168,15 +176,9 @@ export function leerConfiguracion(texto: string): ConfiguracionCif {
   }
 
   // El rango se añadió después: si falta, toda la tabla.
-  const rango: RangoRegistros = { ...SIN_RANGO };
-  if (typeof d.rango === 'object' && d.rango !== null) {
-    rango.desde = d.rango.desde ?? null;
-    rango.hasta = d.rango.hasta ?? null;
-    const errorRango = validarRango(rango);
-    if (errorRango) {
-      throw new Error(errorRango);
-    }
-  }
+  const rango = leerRango(d.rango) ?? { ...SIN_RANGO };
+  // El de ejecución, más tarde aún: si falta, se analiza lo mismo que se entrena.
+  const rangoEjecucion = leerRango(d.rangoEjecucion);
 
   // La preparación se añadió después. Si falta, no se procesa nada (así se
   // repiten igual los resultados de antes).
@@ -243,6 +245,7 @@ export function leerConfiguracion(texto: string): ConfiguracionCif {
     columnas,
     filtro,
     rango,
+    rangoEjecucion,
     preparacion,
     zscore,
     parametros: {
@@ -289,4 +292,21 @@ function leerOperacion(o: any, i: number): Operacion {
     default:
       throw new Error(`Operación ${i + 1}: el tipo debe ser extraer, combinar, eliminar o anadir.`);
   }
+}
+
+/**
+ * Un rango del JSON: null si no viene (o no es un objeto). Lanza un error si
+ * viene pero no es válido.
+ */
+function leerRango(valor: unknown): RangoRegistros | null {
+  if (typeof valor !== 'object' || valor === null) {
+    return null;
+  }
+  const v = valor as Partial<RangoRegistros>;
+  const rango: RangoRegistros = { desde: v.desde ?? null, hasta: v.hasta ?? null };
+  const error = validarRango(rango);
+  if (error) {
+    throw new Error(error);
+  }
+  return rango;
 }

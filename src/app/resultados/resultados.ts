@@ -2,10 +2,12 @@ import { Component, computed, input, model, output, signal } from '@angular/core
 import { FormsModule } from '@angular/forms';
 
 import { ComparacionParticiones } from '../comparacion-particiones/comparacion-particiones';
-import { ResultadoCif } from '../core/logica/cif';
+import { nombreParticion, ResultadoCif } from '../core/logica/cif';
 import { cortesPorDefecto, CortesCif, esAnomaliaCif } from '../core/logica/cortes';
+import { histograma } from '../core/logica/histograma';
 import { numero, porcentaje } from '../graficos/escala';
 import { GraficoBurbujas } from '../graficos/grafico-burbujas';
+import { GraficoHistograma } from '../graficos/grafico-histograma';
 import {
   GraficoLineas,
   LineaReferencia,
@@ -25,8 +27,8 @@ const MAX_MARCAS = 300;
  * Paso 5: los resultados del CIF.
  *
  * Arriba, el resumen (anomalías globales y anomalías CIF). Debajo, pestañas con
- * la tabla, el mapa RI–II (Fig. 9), la línea temporal, la comparación de
- * contextos y las descargas.
+ * la tabla, el mapa RI–II (Fig. 9), la línea temporal, el histograma de scores,
+ * la comparación de contextos y las descargas.
  */
 @Component({
   selector: 'app-resultados',
@@ -38,6 +40,7 @@ const MAX_MARCAS = 300;
     TablaCif,
     GraficoBurbujas,
     GraficoLineas,
+    GraficoHistograma,
     ComparacionParticiones,
   ],
   templateUrl: './resultados.html',
@@ -55,6 +58,7 @@ export class Resultados {
     { id: 'tabla', texto: 'Tabla' },
     { id: 'mapa', texto: 'Mapa RI–II' },
     { id: 'tiempo', texto: 'En el tiempo' },
+    { id: 'histograma', texto: 'Histograma' },
     { id: 'comparacion', texto: 'Contextos' },
     { id: 'descargas', texto: 'Descargas' },
   ];
@@ -144,4 +148,34 @@ export class Resultados {
       .slice(0, MAX_MARCAS)
       .map((f) => ({ x: f.registro, y: f.score, color: 'var(--anomalia)' })),
   );
+
+  // --- Histograma ---
+
+  /** De qué score es el histograma: -1 el del IF global; si no, la posición de la partición. */
+  protected readonly scoreHistograma = signal(-1);
+
+  /** Las opciones del desplegable: el global y cada partición. */
+  protected readonly opcionesHistograma = computed(() => [
+    { valor: -1, texto: 'IF global' },
+    ...this.resultado().particiones.map((p, i) => ({ valor: i, texto: nombreParticion(p) })),
+  ]);
+
+  /** La elegida; si ya no existe (otro resultado con menos particiones), el global. */
+  protected readonly particionHistograma = computed(() => {
+    const i = this.scoreHistograma();
+    return i >= 0 && i < this.resultado().particiones.length ? i : -1;
+  });
+
+  protected readonly barrasHistograma = computed(() => {
+    const i = this.particionHistograma();
+    const scores = this.resultado().filas.map((f) => (i === -1 ? f.score : f.brutos[i]));
+    return histograma(scores, this.resultado().umbral);
+  });
+
+  protected readonly nombreHistograma = computed(() => {
+    const i = this.particionHistograma();
+    return i === -1
+      ? 'del IF global'
+      : `de la partición ${nombreParticion(this.resultado().particiones[i])}`;
+  });
 }

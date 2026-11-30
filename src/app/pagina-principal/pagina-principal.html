@@ -266,8 +266,10 @@
         <p class="aviso-error whitespace-pre-line" role="alert"><strong>Error:</strong> {{ mensaje }}</p>
       }
 
-      <!-- Rango de registros: lo pidió el tutor para quedarse con una época sin huecos.
-           Va fuera del @if de la tabla: si faltan datos, aquí se elige un trozo completo -->
+      <!-- Rangos de registros: lo pidió el tutor. El de entrenamiento construye los árboles
+           (y da la media y la desviación del z-score); el de ejecución, si se activa, es lo
+           que se analiza con esos árboles sin reconstruirlos. Va fuera del @if de la tabla:
+           si faltan datos, aquí se elige un trozo completo -->
       @if (numRegistros() !== null) {
         <section class="tarjeta space-y-4" aria-labelledby="titulo-rango">
           <div>
@@ -275,22 +277,78 @@
               Rango de registros
               <span
                 class="ml-2 rounded-full px-2 py-0.5 text-xs font-semibold"
-                [class]="esSinRango(rango()) ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-900'"
+                [class]="
+                  esSinRango(rango()) && !rangoEjecucion()
+                    ? 'bg-slate-200 text-slate-700'
+                    : 'bg-blue-100 text-blue-900'
+                "
               >
-                {{ esSinRango(rango()) ? 'Toda la tabla' : 'Rango activo' }}
+                {{
+                  rangoEjecucion()
+                    ? 'Entrenamiento y ejecución'
+                    : esSinRango(rango())
+                      ? 'Toda la tabla'
+                      : 'Rango activo'
+                }}
               </span>
             </h2>
             <p class="ayuda">
-              Opcional. Analiza solo los registros de un trozo seguido de la tabla (incluidos los
-              dos extremos), por ejemplo una época en la que no faltan datos. Cada registro es una
-              fila de datos y se numera desde 1; la numeración no cambia al elegir el rango.
+              Cada registro es una fila de datos y se numera desde 1; la numeración no cambia al
+              elegir un rango. Los dos extremos están incluidos.
             </p>
           </div>
-          <app-panel-rango
-            [rango]="rango()"
-            [numRegistros]="numRegistros()"
-            (aplicar)="aplicarRango($event)"
-          />
+
+          <div class="space-y-2">
+            <h3 class="text-base font-semibold text-slate-900">Entrenamiento</h3>
+            <p class="ayuda">
+              Los registros con los que se construyen los árboles y se calculan la media y la
+              desviación del z-score. Tienen que ser datos que se dan por buenos (por ejemplo,
+              enero) y sin huecos.
+              @if (!rangoEjecucion()) {
+                Si no se activa el rango de ejecución, son también los que se analizan.
+              }
+            </p>
+            <app-panel-rango
+              [rango]="rango()"
+              [numRegistros]="numRegistros()"
+              (aplicar)="aplicarRango($event)"
+            />
+          </div>
+
+          <div class="space-y-3 border-t border-slate-200 pt-4">
+            <label class="flex items-start gap-3">
+              <input
+                type="checkbox"
+                name="ejecucionAparte"
+                class="casilla mt-0.5"
+                [checked]="rangoEjecucion() !== null"
+                (change)="cambiarEjecucionAparte($any($event.target).checked)"
+              />
+              <span>
+                <span class="block text-sm font-semibold text-slate-900">
+                  Analizar otro rango con los árboles del entrenamiento
+                </span>
+                <span class="block text-sm text-slate-600">
+                  Los árboles no se reconstruyen: miden cuánto se aparta cada registro de lo que
+                  se ha visto en el entrenamiento (por ejemplo, febrero con los árboles de enero).
+                  El z-score se aplica con la media y la desviación del entrenamiento.
+                </span>
+              </span>
+            </label>
+            @if (rangoEjecucion(); as ejecucion) {
+              <div class="space-y-2">
+                <h3 class="text-base font-semibold text-slate-900">Ejecución</h3>
+                <p class="ayuda">
+                  Los registros que se analizan. Pueden solaparse con los de entrenamiento.
+                </p>
+                <app-panel-rango
+                  [rango]="ejecucion"
+                  [numRegistros]="numRegistros()"
+                  (aplicar)="aplicarRangoEjecucion($event)"
+                />
+              </div>
+            }
+          </div>
         </section>
       }
 
@@ -476,7 +534,14 @@
                   [checked]="modoZscore() === 'propios'"
                   (change)="cambiarModoZscore('propios')"
                 />
-                <span>Calcularlas con estos datos</span>
+                <span>
+                  Calcularlas con los datos de entrenamiento
+                  @if (rangoEjecucion()) {
+                    <span class="block text-slate-600">
+                      Solo con el rango de entrenamiento; el de ejecución se normaliza con ellas.
+                    </span>
+                  }
+                </span>
               </label>
               <label class="flex items-start gap-3 text-sm text-slate-800">
                 <input
@@ -527,7 +592,7 @@
                 {{
                   modoZscore() === 'cargados'
                     ? 'los parámetros de ' + parametrosCargados()?.fichero
-                    : 'la media y la desviación de estos datos'
+                    : 'la media y la desviación de los datos de entrenamiento'
                 }}.
                 @if (columnasConstantes(n.parametros) > 0) {
                   {{ columnasConstantes(n.parametros) }} son constantes (desviación 0) y quedan a 0.

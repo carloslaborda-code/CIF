@@ -82,13 +82,21 @@ export interface ResultadoCif {
   tamanoMuestra: number;
   /** Si se han quitado las columnas constantes antes de cada bosque. */
   quitarConstantes: boolean;
-  /** Columnas de la tabla que valen lo mismo en todas las filas (se quiten o no). */
+  /**
+   * Columnas que valen lo mismo en todas las filas de entrenamiento (se quiten o
+   * no). Se deciden con el entrenamiento y en lo analizado se quitan las mismas.
+   */
   columnasConstantes: string[];
+  /**
+   * Registros con los que se han construido los árboles, si son otros que los
+   * analizados (rango de ejecución). null si se entrena y se analiza lo mismo.
+   */
+  entrenamiento: { desde: number; hasta: number } | null;
   /** Copia de los contextos usados, para que no cambie si luego se editan. */
   contextos: Contexto[];
   /** Una por partición, en orden: contexto 1 (sus particiones), contexto 2... */
   particiones: ResultadoParticion[];
-  /** Una por fila de la tabla, en el mismo orden que la tabla. */
+  /** Una por fila de la tabla analizada, en el mismo orden que la tabla. */
   filas: FilaCif[];
   /** true si la tabla no tenía fecha (el timestamp es el número de registro). */
   sinFecha: boolean;
@@ -164,30 +172,55 @@ export function columnasParaElBosque(
  * así, todos los scores se acercan a 0.5 (también los de las anomalías) y no pasan
  * el umbral. Por eso hay la opción de no pasárselas: no aportan información y su
  * código no se toca. Ver pruebas/comparar-motores.ts, escenario 3.
+ *
+ * Entrenamiento y ejecución (lo pidió el tutor): los árboles se construyen con
+ * `tabla` (el rango de entrenamiento, que se da por bueno) y, si se pasa
+ * `tablaEjecucion`, puntúan esa otra tabla (el rango que se analiza) sin
+ * reconstruirse. Las dos tienen que tener las mismas columnas en el mismo orden.
+ * Sin `tablaEjecucion`, se analiza la misma tabla con la que se entrena.
  */
 export function ejecutarCif(
   tabla: TablaPivotada,
   p: ParametrosIsolationForest,
   contextos: Contexto[],
+  tablaEjecucion?: TablaPivotada,
 ): ResultadoCif {
   if (tabla.filas.length < 2) {
     throw new Error('Hacen falta al menos 2 filas para el Isolation Forest.');
   }
+  const analizada = tablaEjecucion ?? tabla;
+  if (analizada.filas.length === 0) {
+    throw new Error('El rango de ejecución no tiene ningún registro.');
+  }
+  if (analizada.ids.join('\u0000') !== tabla.ids.join('\u0000')) {
+    throw new Error(
+      'El rango de ejecución no tiene las mismas columnas que el de entrenamiento: los árboles cortan por posición de columna.',
+    );
+  }
 
   // Los puntos se calculan una vez y cada partición se queda con sus columnas.
-  const { puntos, celdasNoNumericas } = tablaAPuntos(tabla);
+  const entreno = tablaAPuntos(tabla);
+  const puntos = entreno.puntos;
+  const ejecucion = tablaEjecucion ? tablaAPuntos(tablaEjecucion) : entreno;
+  const celdasNoNumericas =
+    entreno.celdasNoNumericas + (tablaEjecucion ? ejecucion.celdasNoNumericas : 0);
   const semilla = elegirSemilla(p);
+  // Las constantes se deciden con el entrenamiento: en lo analizado se quitan las mismas.
   const constantes = columnasConstantes(puntos);
-  /** Los puntos con solo las columnas indicadas (posiciones en la tabla). */
-  const quedarseCon = (indices: number[]) => puntos.map((punto) => indices.map((i) => punto[i]));
+  /** Los puntos de entrenamiento y los analizados con solo las columnas indicadas (posiciones en la tabla). */
+  const quedarseCon = (indices: number[]) => ({
+    entreno: puntos.map((punto) => indices.map((i) => punto[i])),
+    analizar: ejecucion.puntos.map((punto) => indices.map((i) => punto[i])),
+  });
+  /** Entrena con las columnas indicadas y puntúa lo analizado. */
+  const puntuar = (indices: number[], semillaBosque: number) => {
+    const { entreno: e, analizar: a } = quedarseCon(indices);
+    return puntuarConSemilla(e, p, semillaBosque, a);
+  };
 
   // 1. IF global
   const todas = tabla.ids.map((_, i) => i);
-  const scores = puntuarConSemilla(
-    quedarseCon(columnasParaElBosque(todas, constantes, p.quitarConstantes)),
-    p,
-    semilla,
-  );
+  const scores = puntuar(columnasParaElBosque(todas, constantes, p.quitarConstantes), semilla);
 
   // 2. IF por partición. `scoresParticion[k][i]` es el score de la fila i en la partición k.
   const posicion = new Map(tabla.ids.map((id, i) => [id, i]));
@@ -203,7 +236,7 @@ export function ejecutarCif(
       const indices = particion.columnas.map((c) => posicion.get(c)!).sort((a, b) => a - b);
       const usadas = columnasParaElBosque(indices, constantes, p.quitarConstantes);
       const semillaParticion = derivarSemilla(semilla, k);
-      const scoresDeEsta = puntuarConSemilla(quedarseCon(usadas), p, semillaParticion);
+      const scoresDeEsta = puntuar(usadas, semillaParticion);
       scoresParticion.push(scoresDeEsta);
 
       // El score medio, solo de las anomalías de la partición (no de todos los registros).
@@ -232,13 +265,13 @@ export function ejecutarCif(
   }
 
   // 3. RI e II de cada fila
-  const filas: FilaCif[] = tabla.filas.map((fila, i) => {
+  const filas: FilaCif[] = analizada.filas.map((fila, i) => {
     const brutos = scoresParticion.map((s) => s[i]);
     const valores = brutos.map((s) => valorEnParticion(s, p.umbral));
     const anomalia = esAnomalia(scores[i], p.umbral);
     return {
       id: i + 1,
-      registro: (tabla.primerRegistro ?? 1) + i,
+      registro: (analizada.primerRegistro ?? 1) + i,
       timestamp: fila.timestamp,
       score: scores[i],
       anomalia,
@@ -255,11 +288,17 @@ export function ejecutarCif(
     tamanoMuestra: Math.min(p.tamanoMuestra, puntos.length),
     quitarConstantes: p.quitarConstantes,
     columnasConstantes: [...constantes].map((i) => tabla.ids[i]),
+    entrenamiento: tablaEjecucion
+      ? {
+          desde: tabla.primerRegistro ?? 1,
+          hasta: (tabla.primerRegistro ?? 1) + tabla.filas.length - 1,
+        }
+      : null,
     // structuredClone hace una copia profunda (también de las listas de columnas).
     contextos: structuredClone(contextos),
     particiones,
     filas,
-    sinFecha: tabla.sinFecha === true,
+    sinFecha: analizada.sinFecha === true,
     numAnomalias: filas.filter((f) => f.anomalia).length,
     celdasNoNumericas,
   };
