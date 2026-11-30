@@ -5,6 +5,7 @@
  *
  * Se descarga desde la página y se puede volver a cargar en ella.
  */
+import { leerModeloCif, ModeloCif } from './cif';
 import type { Contexto } from './contextos';
 import { cortesPorDefecto, CortesCif, validarCortes } from './cortes';
 import { CampoFiltro, FiltroLecturas, SIN_FILTRO } from './filtrar';
@@ -81,11 +82,37 @@ export interface ConfiguracionCif {
   contextos: Contexto[];
   /** Cortes de RI e II del mapa: por encima de los dos, anomalía CIF. */
   cortes: CortesCif;
+  /**
+   * El modelo entrenado (los árboles), para analizar otros datos sin
+   * reconstruirlos. null si no se guardó (y en ficheros antiguos).
+   */
+  modelo: ModeloGuardado | null;
 }
 
-/** Texto JSON (con sangría para que se pueda leer y editar a mano). */
+/** Un CIF entrenado con lo que hace falta para preparar los datos nuevos igual. */
+export interface ModeloGuardado {
+  cif: ModeloCif;
+  /**
+   * Media y desviación del z-score con las que se entrenó, para normalizar los
+   * datos nuevos con los mismos números. null si se entrenó sin z-score.
+   */
+  zscore: ParametrosNormalizacion | null;
+}
+
+/**
+ * Texto JSON, con sangría para que se pueda leer y editar a mano. El modelo va
+ * al final y sin sangría: son miles de nodos y con sangría ocuparía unas tres
+ * veces más.
+ */
 export function configuracionAJson(c: ConfiguracionCif): string {
-  return JSON.stringify(c, null, 2);
+  const { modelo, ...resto } = c;
+  const texto = JSON.stringify({ ...resto, modelo: null }, null, 2);
+  if (!modelo) {
+    return texto;
+  }
+  // "modelo": null es lo último del texto (va el último en el objeto).
+  const final = '"modelo": null\n}';
+  return texto.slice(0, texto.length - final.length) + `"modelo": ${JSON.stringify(modelo)}\n}`;
 }
 
 /**
@@ -205,19 +232,7 @@ export function leerConfiguracion(texto: string): ConfiguracionCif {
     zscore.modo = z.modo;
     zscore.fichero = typeof z.fichero === 'string' ? z.fichero : null;
     if (z.parametros !== null && z.parametros !== undefined) {
-      if (!Array.isArray(z.parametros)) {
-        throw new Error('Los parámetros del z-score deben ser una lista.');
-      }
-      const parametros: ParametrosNormalizacion = z.parametros.map((p: any) => ({
-        columna: String(p?.columna ?? ''),
-        media: Number(p?.media),
-        desviacion: Number(p?.desviacion),
-      }));
-      const errorParametros = validarParametrosZscore(parametros);
-      if (errorParametros) {
-        throw new Error(`Z-score: ${errorParametros}`);
-      }
-      zscore.parametros = parametros;
+      zscore.parametros = leerParametrosZscore(z.parametros);
     }
     if (zscore.modo === 'cargados' && zscore.parametros === null) {
       throw new Error('El z-score usa parámetros cargados, pero la configuración no los trae.');
@@ -259,7 +274,48 @@ export function leerConfiguracion(texto: string): ConfiguracionCif {
     semilla: d.semilla,
     contextos,
     cortes,
+    // El modelo se añadió después: si falta, no hay modelo.
+    modelo: leerModeloGuardado(d.modelo),
   };
+}
+
+/** Lista de parámetros del z-score del JSON, comprobada. */
+function leerParametrosZscore(lista: unknown): ParametrosNormalizacion {
+  if (!Array.isArray(lista)) {
+    throw new Error('Los parámetros del z-score deben ser una lista.');
+  }
+  const parametros: ParametrosNormalizacion = lista.map((p: any) => ({
+    columna: String(p?.columna ?? ''),
+    media: Number(p?.media),
+    desviacion: Number(p?.desviacion),
+  }));
+  const errorParametros = validarParametrosZscore(parametros);
+  if (errorParametros) {
+    throw new Error(`Z-score: ${errorParametros}`);
+  }
+  return parametros;
+}
+
+/** El modelo del JSON, comprobado. null si no viene. */
+function leerModeloGuardado(valor: unknown): ModeloGuardado | null {
+  if (valor === null || valor === undefined) {
+    return null;
+  }
+  const m = valor as any;
+  if (typeof m !== 'object') {
+    throw new Error('El modelo no es válido.');
+  }
+  const cif = leerModeloCif(m.cif);
+  const zscore = m.zscore === null || m.zscore === undefined ? null : leerParametrosZscore(m.zscore);
+  if (zscore) {
+    // Tienen que estar todas las columnas con las que se entrenó.
+    const conParametros = new Set(zscore.map((p) => p.columna));
+    const falta = cif.columnas.find((c) => !conParametros.has(c));
+    if (falta !== undefined) {
+      throw new Error(`El modelo no es válido: al z-score le falta la columna "${falta}".`);
+    }
+  }
+  return { cif, zscore };
 }
 
 /** Lee una operación del procesado. Lanza un Error si no es de un tipo conocido. */

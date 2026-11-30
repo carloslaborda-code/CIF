@@ -14,12 +14,19 @@ import {
   ParametrosIsolationForest,
   validarParametrosIF,
 } from '../core/logica/aplicar-isolation-forest';
-import { cifACsv, ejecutarCif, ResultadoCif, resumenParticionesACsv } from '../core/logica/cif';
+import {
+  cifACsv,
+  entrenarYPuntuar,
+  puntuarCif,
+  ResultadoCif,
+  resumenParticionesACsv,
+} from '../core/logica/cif';
 import {
   ConfiguracionCif,
   ConfiguracionZscore,
   configuracionAJson,
   leerConfiguracion,
+  ModeloGuardado,
   VERSION_CONFIGURACION,
 } from '../core/logica/configuracion';
 import { Contexto, validarContextos } from '../core/logica/contextos';
@@ -220,6 +227,15 @@ export class PaginaPrincipal {
   protected readonly ejecutando = signal(false);
   /** IF global + IF por partición con RI e II. */
   protected readonly resultadoCif = signal<ResultadoCif | null>(null);
+  /** El modelo (los árboles) con el que se ha calculado resultadoCif; va al JSON de configuración. */
+  protected readonly modelo = signal<ModeloGuardado | null>(null);
+  /**
+   * Modelo fijado: si hay uno, el paso 4 no entrena, sino que analiza los datos
+   * con estos árboles (lo pidió el tutor: entrenar con enero y aplicarlo a
+   * febrero sin reconstruirlos). Viene de una ejecución o de una configuración
+   * cargada; `origen` dice de dónde, para enseñarlo.
+   */
+  protected readonly modeloFijado = signal<{ modelo: ModeloGuardado; origen: string } | null>(null);
   // El error del CIF va aparte para que salga debajo de su propio formulario.
   protected readonly errorCif = signal<string | null>(null);
   /** Aviso al cargar una configuración (bien o mal). */
@@ -858,6 +874,11 @@ export class PaginaPrincipal {
     if (this.ejecutando()) {
       return;
     }
+    const fijado = this.modeloFijado();
+    if (fijado) {
+      await this.analizarConModelo(fijado.modelo);
+      return;
+    }
     // Con z-score, la normalizada; si el z-score ha dado error, no hay tabla.
     const tabla = this.tablaAnalizar();
     if (!tabla) {
@@ -872,17 +893,48 @@ export class PaginaPrincipal {
       return;
     }
 
-    this.ejecutando.set(true);
-    this.errorCif.set(null);
-    await new Promise((seguir) => setTimeout(seguir, 30));
-    try {
+    await this.calcular(() => {
       // Con rango de ejecución, los árboles se entrenan con `tabla` y puntúan la de ejecución.
-      const resultado = ejecutarCif(
+      const { modelo, resultado } = entrenarYPuntuar(
         tabla,
         this.parametrosIF,
         this.contextos,
         this.tablaEjecucion() ?? undefined,
       );
+      // El z-score con el que se ha entrenado va con el modelo, para preparar igual los datos nuevos.
+      const n = this.normalizada();
+      this.modelo.set({ cif: modelo, zscore: n && !n.error ? n.parametros : null });
+      return resultado;
+    });
+  }
+
+  /**
+   * Analiza con un modelo ya entrenado, sin reconstruir los árboles: la tabla
+   * del rango de ejecución (o, si no hay, la del rango de entrenamiento), sin
+   * normalizar, y el z-score con la media y la desviación del modelo. Los
+   * contextos, los parámetros y el umbral son los del modelo.
+   */
+  private async analizarConModelo(modelo: ModeloGuardado): Promise<void> {
+    const sinNormalizar = this.fusionEjecucion() ?? this.fusion();
+    if (!sinNormalizar) {
+      this.errorCif.set('No hay tabla que analizar.');
+      return;
+    }
+    await this.calcular(() => {
+      const tabla = modelo.zscore ? normalizar(sinNormalizar, modelo.zscore).tabla : sinNormalizar;
+      const resultado = puntuarCif(modelo.cif, tabla);
+      this.modelo.set(modelo);
+      return resultado;
+    });
+  }
+
+  /** Calcula el CIF con `calculo` enseñando "Calculando…" y, si va bien, pasa al paso 5. */
+  private async calcular(calculo: () => ResultadoCif): Promise<void> {
+    this.ejecutando.set(true);
+    this.errorCif.set(null);
+    await new Promise((seguir) => setTimeout(seguir, 30));
+    try {
+      const resultado = calculo();
       this.resultadoCif.set(resultado);
       this.anuncio.set(
         `CIF calculado: ${resultado.numAnomalias} anomalías globales de ${resultado.filas.length} registros. Paso 5, resultados.`,
@@ -898,6 +950,31 @@ export class PaginaPrincipal {
   // -------------------------------------------------------------------------
   // Paso 5: descargas
   // -------------------------------------------------------------------------
+
+  /**
+   * Fija el modelo de los resultados para analizar otros datos con él: se
+   * cargan otros datos en el paso 1 (o se elige otro rango en el paso 2) y el
+   * paso 4 los analiza con estos árboles, sin reconstruirlos.
+   */
+  protected fijarModelo(): void {
+    const modelo = this.modelo();
+    if (!modelo) {
+      return;
+    }
+    this.modeloFijado.set({ modelo, origen: 'esta ejecución' });
+    const e = modelo.cif.entrenamiento;
+    this.mensajeConfiguracion.set({
+      texto: `Modelo fijado (árboles entrenados con los registros ${e.desde}–${e.hasta}). Carga los datos nuevos en el paso 1, o elige otro rango en el paso 2, y analízalos en el paso 4: los árboles no se vuelven a construir.`,
+      error: false,
+    });
+    this.irA(1);
+  }
+
+  /** Quita el modelo fijado: el paso 4 vuelve a entrenar. */
+  protected quitarModeloFijado(): void {
+    this.modeloFijado.set(null);
+    this.anuncio.set('Modelo quitado: el CIF se entrenará de nuevo con los datos.');
+  }
 
   /** Se llama desde los resultados al pulsar un botón de descarga. */
   protected descargarResultado(que: Descarga, r: ResultadoCif): void {
@@ -955,6 +1032,8 @@ export class PaginaPrincipal {
       semilla: r ? r.semilla : this.parametrosIF.semillaFija ? this.parametrosIF.semilla : null,
       contextos: r ? r.contextos : this.contextos,
       cortes: this.cortes(),
+      // Con un resultado, los árboles con los que se calculó; sin él, el modelo fijado si lo hay.
+      modelo: r ? this.modelo() : (this.modeloFijado()?.modelo ?? null),
     };
     const nombre =
       configuracion.semilla === null
@@ -1021,6 +1100,8 @@ export class PaginaPrincipal {
       };
       this.contextos = c.contextos;
       this.cortes.set(c.cortes);
+      // Con modelo, el paso 4 analiza con sus árboles; sin él, se entrena.
+      this.modeloFijado.set(c.modelo ? { modelo: c.modelo, origen: fichero.name } : null);
 
       if (puedeReaplicar) {
         this.procesarLecturas();
@@ -1039,8 +1120,11 @@ export class PaginaPrincipal {
       const siguiente = this.fusion()
         ? 'Ya puedes ejecutar el CIF en el paso 4.'
         : 'Ahora elige el CSV y pulsa «Leer los datos».';
+      const conModelo = c.modelo
+        ? ` Trae el modelo (árboles entrenados con los registros ${c.modelo.cif.entrenamiento.desde}–${c.modelo.cif.entrenamiento.hasta}): los datos se analizarán con él, sin volver a entrenar.`
+        : '';
       this.mensajeConfiguracion.set({
-        texto: `Configuración cargada (semilla ${c.semilla ?? 'al azar'}, ${c.contextos.length} contexto(s)).${ficheros}${zscore} ${siguiente}`,
+        texto: `Configuración cargada (semilla ${c.semilla ?? 'al azar'}, ${c.contextos.length} contexto(s)).${ficheros}${zscore}${conModelo} ${siguiente}`,
         error: false,
       });
     } catch (e) {

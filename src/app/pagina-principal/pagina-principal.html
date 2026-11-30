@@ -741,6 +741,37 @@
         <!-- Los min/max/step de los inputs son solo ayuda visual;
              la comprobación de verdad la hace validarParametrosIF -->
         <form class="space-y-5" (ngSubmit)="ejecutarCifPaso()">
+          <!-- Con un modelo fijado no se entrena: se analiza con sus árboles -->
+          @if (modeloFijado(); as f) {
+            <section
+              class="tarjeta space-y-3 border-blue-300 bg-blue-50"
+              aria-labelledby="titulo-modelo"
+            >
+              <h2 id="titulo-modelo" class="text-lg font-semibold text-slate-900">
+                Se analiza con un modelo ya entrenado
+              </h2>
+              <p class="text-sm text-slate-800">
+                Árboles de {{ f.origen }}, entrenados con los registros
+                <strong>{{ f.modelo.cif.entrenamiento.desde }}–{{ f.modelo.cif.entrenamiento.hasta }}</strong>
+                ({{ f.modelo.cif.numArboles }} árboles, semilla {{ f.modelo.cif.semilla }}, umbral
+                {{ f.modelo.cif.umbral }}, {{ f.modelo.cif.particiones.length }} particiones). No se
+                vuelven a construir.
+              </p>
+              <p class="text-sm text-slate-700">
+                Se analizan los registros del rango de ejecución o, si no lo hay, los del rango de
+                entrenamiento del paso 2. Los parámetros, el umbral y los contextos son los del
+                modelo: lo que pongas abajo y en el paso 3 no cuenta.
+                @if (f.modelo.zscore) {
+                  El z-score se aplica con la media y la desviación del entrenamiento del modelo.
+                } @else {
+                  El modelo se entrenó sin z-score, y los datos no se normalizan.
+                }
+              </p>
+              <button type="button" class="btn-secundario" (click)="quitarModeloFijado()">
+                Quitar el modelo y entrenar de nuevo
+              </button>
+            </section>
+          }
           <section class="tarjeta space-y-5" aria-labelledby="titulo-parametros">
             <div class="max-w-3xl">
               <h2 id="titulo-parametros" class="text-lg font-semibold text-slate-900">
@@ -873,7 +904,13 @@
                 <p class="text-sm text-slate-700" role="status">Calculando…</p>
               }
               <button type="submit" class="btn-primario" [disabled]="ejecutando()">
-                {{ ejecutando() ? 'Calculando…' : 'Ejecutar el CIF y ver los resultados →' }}
+                {{
+                  ejecutando()
+                    ? 'Calculando…'
+                    : modeloFijado()
+                      ? 'Analizar con el modelo y ver los resultados →'
+                      : 'Ejecutar el CIF y ver los resultados →'
+                }}
               </button>
             </div>
           </div>
@@ -893,6 +930,7 @@
             [semillaFijada]="parametrosIF.semillaFija && parametrosIF.semilla === r.semilla"
             (descargar)="descargarResultado($event, r)"
             (fijarSemilla)="fijarSemilla($event)"
+            (aplicarModelo)="fijarModelo()"
           />
         </section>
 

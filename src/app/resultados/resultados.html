@@ -205,6 +205,22 @@
     }
 
     @case ('descargas') {
+      <div class="flex flex-wrap items-center gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <div class="min-w-0 flex-1">
+          <h3 class="text-base font-semibold text-slate-900">
+            Analizar otros datos con estos árboles
+          </h3>
+          <p class="ayuda">
+            Los árboles no se vuelven a construir: miden cuánto se aparta cada registro nuevo de lo
+            que se vio en el entrenamiento (por ejemplo, febrero con los árboles de enero). Después
+            carga los datos nuevos en el paso 1, o elige otro rango en el paso 2, y analízalos en el
+            paso 4. Para usarlos otro día, guarda la configuración: lleva el modelo.
+          </p>
+        </div>
+        <button type="button" class="btn-primario" (click)="aplicarModelo.emit()">
+          Usar estos árboles con otros datos
+        </button>
+      </div>
       <ul class="grid gap-3 lg:grid-cols-3">
         <li class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
           <div class="flex-1">
@@ -232,10 +248,12 @@
         </li>
         <li class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
           <div class="flex-1">
-            <h3 class="text-base font-semibold text-slate-900">Configuración de esta ejecución</h3>
+            <h3 class="text-base font-semibold text-slate-900">Configuración y modelo</h3>
             <p class="ayuda">
               Con este fichero y el mismo CSV, cualquiera obtiene exactamente este resultado:
-              filtro, rango, preparación, z-score, parámetros, semilla y contextos. En JSON.
+              filtro, rangos, preparación, z-score, parámetros, semilla y contextos. Lleva también
+              el modelo (los árboles): al cargarlo, los datos se analizan con él sin volver a
+              entrenar. En JSON; con el modelo ocupa unos MB.
             </p>
           </div>
           <button type="button" class="btn-secundario" (click)="descargar.emit('configuracion')">

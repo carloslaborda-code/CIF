@@ -98,11 +98,24 @@ export function puntuarConSemilla(
   semilla: number,
   aPuntuar: number[][] = puntos,
 ): number[] {
+  return entrenarConSemilla(puntos, p, semilla).calculateScores(aPuntuar);
+}
+
+/**
+ * Solo entrena: construye el bosque de Emilia con los puntos y lo devuelve, para
+ * puntuar después (o guardarlo y puntuar otro día). Lo único aleatorio es el
+ * entrenamiento; puntuar no usa el azar.
+ */
+export function entrenarConSemilla(
+  puntos: number[][],
+  p: ParametrosIsolationForest,
+  semilla: number,
+): iForest {
   const muestra = Math.min(p.tamanoMuestra, puntos.length);
   return conSemilla(semilla, () => {
     const bosque = new iForest(p.numArboles, muestra);
     bosque.fit(puntos);
-    return bosque.calculateScores(aPuntuar);
+    return bosque;
   });
 }
 

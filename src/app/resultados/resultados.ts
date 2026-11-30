@@ -53,6 +53,8 @@ export class Resultados {
   readonly semillaFijada = input(false);
   readonly descargar = output<Descarga>();
   readonly fijarSemilla = output<number>();
+  /** Se pulsa para analizar otros datos con los árboles de este resultado. */
+  readonly aplicarModelo = output<void>();
 
   protected readonly pestanas: Pestana[] = [
     { id: 'tabla', texto: 'Tabla' },
