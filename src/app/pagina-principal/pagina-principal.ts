@@ -67,6 +67,7 @@ import {
   normalizar,
   ParametrosNormalizacion,
   parametrosACsv,
+  soloColumnasConParametros,
 } from '../core/logica/normalizar';
 import { Descarga, Resultados } from '../resultados/resultados';
 import { BarraPasos, Paso } from '../ui/barra-pasos';
@@ -921,7 +922,9 @@ export class PaginaPrincipal {
       return;
     }
     await this.calcular(() => {
-      const tabla = modelo.zscore ? normalizar(sinNormalizar, modelo.zscore).tabla : sinNormalizar;
+      const tabla = modelo.zscore
+        ? normalizar(soloColumnasConParametros(sinNormalizar, modelo.zscore), modelo.zscore).tabla
+        : sinNormalizar;
       const resultado = puntuarCif(modelo.cif, tabla);
       this.modelo.set(modelo);
       return resultado;

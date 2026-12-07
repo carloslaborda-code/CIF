@@ -186,3 +186,25 @@ export function leerParametrosCsv(texto: string): ParametrosNormalizacion {
   }
   return p;
 }
+
+/**
+ * La tabla solo con las columnas que tienen parámetros. Es para analizar con un
+ * modelo guardado: las columnas de más de los datos nuevos no se usan, así que
+ * no hace falta normalizarlas (normalizar daría error por no tener su media). Si
+ * falta alguna del entrenamiento, lo dice después puntuarCif.
+ */
+export function soloColumnasConParametros(
+  tabla: TablaPivotada,
+  parametros: ParametrosNormalizacion,
+): TablaPivotada {
+  const conParametros = new Set(parametros.map((p) => p.columna));
+  const indices = tabla.ids.flatMap((id, i) => (conParametros.has(id) ? [i] : []));
+  if (indices.length === tabla.ids.length) {
+    return tabla;
+  }
+  return {
+    ...tabla,
+    ids: indices.map((i) => tabla.ids[i]),
+    filas: tabla.filas.map((f) => ({ ...f, valores: indices.map((i) => f.valores[i]) })),
+  };
+}
