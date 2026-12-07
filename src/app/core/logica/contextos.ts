@@ -136,9 +136,7 @@ export function columnasSinUsar(columnas: string[], contexto: Contexto): string[
  * Devuelve un mensaje de error, o null si están bien.
  */
 export function validarContextos(contextos: Contexto[], columnasTabla: string[]): string | null {
-  if (contextos.length === 0) {
-    return 'Define al menos un contexto con una partición.';
-  }
+  // Sin contextos vale: se calcula solo el IF global, sin RI ni II.
   const existentes = new Set(columnasTabla);
   const nombresContexto = new Set<string>();
 
