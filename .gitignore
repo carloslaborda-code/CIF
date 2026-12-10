@@ -46,3 +46,6 @@ Thumbs.db
 # Datasets (CSV de sensores, demasiado grandes para git)
 /datasets
 /pruebas
+
+# Informe de estado para el tutor (documento interno, no forma parte del proyecto)
+/INFORME_CIF.md
