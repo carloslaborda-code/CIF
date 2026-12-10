@@ -151,17 +151,26 @@
 
     @case ('tiempo') {
       <div class="max-w-3xl">
-        <h3 class="text-base font-semibold text-slate-900">Score global a lo largo del tiempo</h3>
+        <h3 class="text-base font-semibold text-slate-900">Score a lo largo del tiempo</h3>
         <p class="ayuda">
-          Los puntos marcan las anomalías globales.
+          Los puntos marcan los registros que superan el umbral ({{ resultado().umbral }}) con el
+          score elegido.
           @if (marcasTiempo().length === 0) {
             Ahora mismo no hay ninguno.
           }
         </p>
       </div>
+      <label class="etiqueta">
+        Score
+        <select class="campo !w-auto" [(ngModel)]="scoreElegido">
+          @for (o of opcionesScore(); track o.valor) {
+            <option [ngValue]="o.valor">{{ o.texto }}</option>
+          }
+        </select>
+      </label>
       <div class="max-w-4xl">
         <app-grafico-lineas
-          descripcion="Score del Isolation Forest global de cada registro, por número de registro, con el umbral"
+          [descripcion]="'Score ' + nombreScore() + ' de cada registro, por número de registro, con el umbral'"
           [series]="serieTiempo()"
           etiquetaX="Registro"
           etiquetaY="Score"
@@ -185,15 +194,15 @@
       </div>
       <label class="etiqueta">
         Score
-        <select class="campo !w-auto" [(ngModel)]="scoreHistograma">
-          @for (o of opcionesHistograma(); track o.valor) {
+        <select class="campo !w-auto" [(ngModel)]="scoreElegido">
+          @for (o of opcionesScore(); track o.valor) {
             <option [ngValue]="o.valor">{{ o.texto }}</option>
           }
         </select>
       </label>
       <div class="max-w-4xl">
         <app-grafico-histograma
-          [descripcion]="'Histograma del score ' + nombreHistograma() + ', en barras de 0,01, con el umbral'"
+          [descripcion]="'Histograma del score ' + nombreScore() + ', en barras de 0,01, con el umbral'"
           [barras]="barrasHistograma()"
           [umbral]="resultado().umbral"
         />

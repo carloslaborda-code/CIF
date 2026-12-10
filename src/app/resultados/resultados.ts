@@ -2,7 +2,7 @@ import { Component, computed, input, model, output, signal } from '@angular/core
 import { FormsModule } from '@angular/forms';
 
 import { ComparacionParticiones } from '../comparacion-particiones/comparacion-particiones';
-import { nombreParticion, ResultadoCif } from '../core/logica/cif';
+import { esAnomalia, nombreParticion, ResultadoCif } from '../core/logica/cif';
 import { cortesPorDefecto, CortesCif, esAnomaliaCif } from '../core/logica/cortes';
 import { histograma } from '../core/logica/histograma';
 import { numero, porcentaje } from '../graficos/escala';
@@ -130,54 +130,67 @@ export class Resultados {
     return `${fila.registro} · ${momento}`;
   };
 
-  protected readonly serieTiempo = computed<SerieLineas[]>(() => [
-    {
-      nombre: 'Score del IF global',
-      color: 'var(--serie-1)',
-      puntos: this.resultado().filas.map((f) => ({ x: f.registro, y: f.score })),
-    },
-  ]);
+  // --- Score elegido (el mismo en «En el tiempo» y en el histograma) ---
 
-  protected readonly lineaUmbral = computed<LineaReferencia[]>(() => [
-    { valor: this.resultado().umbral, etiqueta: `Umbral ${this.resultado().umbral}` },
-  ]);
-
-  /** Se marcan las anomalías globales (las de más score si son muchas). */
-  protected readonly marcasTiempo = computed<MarcaPunto[]>(() =>
-    this.resultado()
-      .filas.filter((f) => f.anomalia)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MAX_MARCAS)
-      .map((f) => ({ x: f.registro, y: f.score, color: 'var(--anomalia)' })),
-  );
-
-  // --- Histograma ---
-
-  /** De qué score es el histograma: -1 el del IF global; si no, la posición de la partición. */
-  protected readonly scoreHistograma = signal(-1);
+  /** De qué score son los gráficos: -1 el del IF global; si no, la posición de la partición. */
+  protected readonly scoreElegido = signal(-1);
 
   /** Las opciones del desplegable: el global y cada partición. */
-  protected readonly opcionesHistograma = computed(() => [
+  protected readonly opcionesScore = computed(() => [
     { valor: -1, texto: 'IF global' },
     ...this.resultado().particiones.map((p, i) => ({ valor: i, texto: nombreParticion(p) })),
   ]);
 
   /** La elegida; si ya no existe (otro resultado con menos particiones), el global. */
-  protected readonly particionHistograma = computed(() => {
-    const i = this.scoreHistograma();
+  protected readonly particionElegida = computed(() => {
+    const i = this.scoreElegido();
     return i >= 0 && i < this.resultado().particiones.length ? i : -1;
   });
 
-  protected readonly barrasHistograma = computed(() => {
-    const i = this.particionHistograma();
-    const scores = this.resultado().filas.map((f) => (i === -1 ? f.score : f.brutos[i]));
-    return histograma(scores, this.resultado().umbral);
+  /** El score elegido de cada fila, en el orden de las filas. */
+  protected readonly scoresElegidos = computed(() => {
+    const i = this.particionElegida();
+    return this.resultado().filas.map((f) => (i === -1 ? f.score : f.brutos[i]));
   });
 
-  protected readonly nombreHistograma = computed(() => {
-    const i = this.particionHistograma();
+  protected readonly nombreScore = computed(() => {
+    const i = this.particionElegida();
     return i === -1
       ? 'del IF global'
       : `de la partición ${nombreParticion(this.resultado().particiones[i])}`;
   });
+
+  // --- En el tiempo ---
+
+  protected readonly serieTiempo = computed<SerieLineas[]>(() => {
+    const scores = this.scoresElegidos();
+    return [
+      {
+        nombre: `Score ${this.nombreScore()}`,
+        color: 'var(--serie-1)',
+        puntos: this.resultado().filas.map((f, j) => ({ x: f.registro, y: scores[j] })),
+      },
+    ];
+  });
+
+  protected readonly lineaUmbral = computed<LineaReferencia[]>(() => [
+    { valor: this.resultado().umbral, etiqueta: `Umbral ${this.resultado().umbral}` },
+  ]);
+
+  /** Se marcan los que superan el umbral con el score elegido (los de más score si son muchos). */
+  protected readonly marcasTiempo = computed<MarcaPunto[]>(() => {
+    const umbral = this.resultado().umbral;
+    const scores = this.scoresElegidos();
+    return this.resultado()
+      .filas.map((f, j) => ({ x: f.registro, y: scores[j], color: 'var(--anomalia)' }))
+      .filter((m) => esAnomalia(m.y, umbral))
+      .sort((a, b) => b.y - a.y)
+      .slice(0, MAX_MARCAS);
+  });
+
+  // --- Histograma ---
+
+  protected readonly barrasHistograma = computed(() =>
+    histograma(this.scoresElegidos(), this.resultado().umbral),
+  );
 }
