@@ -4,7 +4,7 @@
   <svg
     #svg
     class="block w-full touch-none rounded"
-    [attr.viewBox]="'0 0 ' + ANCHO + ' ' + alto()"
+    [attr.viewBox]="'0 0 ' + ANCHO() + ' ' + alto()"
     role="img"
     tabindex="0"
     [attr.aria-label]="
@@ -19,7 +19,7 @@
     @for (m of marcasY(); track m) {
       <line
         [attr.x1]="margen.izquierda"
-        [attr.x2]="ANCHO - margen.derecha"
+        [attr.x2]="ANCHO() - margen.derecha"
         [attr.y1]="py()(m)"
         [attr.y2]="py()(m)"
         stroke="var(--grafico-rejilla)"
@@ -47,7 +47,7 @@
     <!-- Nombres de los ejes -->
     <text
       class="grafico-texto"
-      [attr.x]="(margen.izquierda + ANCHO - margen.derecha) / 2"
+      [attr.x]="(margen.izquierda + ANCHO() - margen.derecha) / 2"
       [attr.y]="alto() - 6"
       text-anchor="middle"
     >
@@ -67,7 +67,7 @@
     @for (l of lineasH(); track l.etiqueta) {
       <line
         [attr.x1]="margen.izquierda"
-        [attr.x2]="ANCHO - margen.derecha"
+        [attr.x2]="ANCHO() - margen.derecha"
         [attr.y1]="py()(l.valor)"
         [attr.y2]="py()(l.valor)"
         stroke="#334155"
@@ -133,8 +133,8 @@
   @if (detalle(); as d) {
     <div
       class="pointer-events-none absolute top-1 z-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-md"
-      [style.left.%]="d.aLaIzquierda ? null : (d.posicion / ANCHO) * 100 + 2"
-      [style.right.%]="d.aLaIzquierda ? 100 - (d.posicion / ANCHO) * 100 + 2 : null"
+      [style.left.%]="d.aLaIzquierda ? null : (d.posicion / ANCHO()) * 100 + 2"
+      [style.right.%]="d.aLaIzquierda ? 100 - (d.posicion / ANCHO()) * 100 + 2 : null"
     >
       <p class="font-medium text-slate-900">{{ formatoX()(d.x) }}</p>
       @for (v of d.valores; track v.nombre) {

@@ -1,5 +1,6 @@
 import { Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
 
+import { anchoDelDibujo } from './ancho-dibujo';
 import { escalaLineal, extremos, marcasBonitas } from './escala';
 
 /** Una línea del gráfico. Todas las series deben tener los mismos valores de x. */
@@ -54,7 +55,8 @@ export class GraficoLineas {
   /** Filas que enseña la tabla de datos como mucho. */
   readonly maxFilasTabla = input(200);
 
-  protected readonly ANCHO = 640;
+  /** Ancho del dibujo: todo el sitio que tiene (ver anchoDelDibujo). */
+  protected readonly ANCHO = anchoDelDibujo();
   protected readonly margen = { arriba: 18, derecha: 20, abajo: 44, izquierda: 54 };
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
@@ -81,7 +83,7 @@ export class GraficoLineas {
 
   protected readonly px = computed(() => {
     const { min, max } = extremos(this.xs());
-    return escalaLineal(min, max, this.margen.izquierda, this.ANCHO - this.margen.derecha);
+    return escalaLineal(min, max, this.margen.izquierda, this.ANCHO() - this.margen.derecha);
   });
 
   protected readonly py = computed(() => {
@@ -118,7 +120,7 @@ export class GraficoLineas {
       x,
       posicion,
       // A partir de la mitad, el recuadro se pone a la izquierda del punto para no salirse.
-      aLaIzquierda: posicion > this.ANCHO * 0.6,
+      aLaIzquierda: posicion > this.ANCHO() * 0.6,
       valores: this.series().map((s) => ({ nombre: s.nombre, color: s.color, y: s.puntos[i].y })),
     };
   });
@@ -133,7 +135,7 @@ export class GraficoLineas {
   /** Al mover el ratón: busca el punto más cercano en horizontal. */
   protected alMover(evento: PointerEvent): void {
     const caja = this.svg().nativeElement.getBoundingClientRect();
-    const xDibujo = ((evento.clientX - caja.left) / caja.width) * this.ANCHO;
+    const xDibujo = ((evento.clientX - caja.left) / caja.width) * this.ANCHO();
     const xs = this.xs();
     if (xs.length === 0) {
       return;

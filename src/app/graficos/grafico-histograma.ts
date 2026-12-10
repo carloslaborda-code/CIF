@@ -1,6 +1,7 @@
 import { Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
 
 import type { BarraHistograma } from '../core/logica/histograma';
+import { anchoDelDibujo } from './ancho-dibujo';
 import { escalaLineal, marcasBonitas, numero } from './escala';
 
 /**
@@ -26,7 +27,8 @@ export class GraficoHistograma {
   readonly umbral = input.required<number>();
   readonly alto = input(300);
 
-  protected readonly ANCHO = 640;
+  /** Ancho del dibujo: todo el sitio que tiene (ver anchoDelDibujo). */
+  protected readonly ANCHO = anchoDelDibujo();
   protected readonly margen = { arriba: 18, derecha: 20, abajo: 44, izquierda: 54 };
 
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
@@ -46,7 +48,7 @@ export class GraficoHistograma {
 
   protected readonly px = computed(() => {
     const { min, max } = this.dominioX();
-    return escalaLineal(min, max, this.margen.izquierda, this.ANCHO - this.margen.derecha);
+    return escalaLineal(min, max, this.margen.izquierda, this.ANCHO() - this.margen.derecha);
   });
 
   protected readonly marcasX = computed(() => {
@@ -55,7 +57,7 @@ export class GraficoHistograma {
   });
 
   /** Si el umbral cae en la parte derecha del dibujo (su texto se pone a la izquierda). */
-  protected readonly umbralALaDerecha = computed(() => this.px()(this.umbral()) > this.ANCHO * 0.7);
+  protected readonly umbralALaDerecha = computed(() => this.px()(this.umbral()) > this.ANCHO() * 0.7);
 
   protected readonly marcasY = computed(() =>
     marcasBonitas(0, Math.max(1, ...this.barras().map((b) => b.cuenta)), 5),
@@ -103,7 +105,7 @@ export class GraficoHistograma {
       barra,
       posicion,
       // A partir de la mitad, el recuadro se pone a la izquierda para no salirse.
-      aLaIzquierda: posicion > this.ANCHO * 0.6,
+      aLaIzquierda: posicion > this.ANCHO() * 0.6,
     };
   });
 
@@ -114,7 +116,7 @@ export class GraficoHistograma {
       return;
     }
     const caja = this.svg().nativeElement.getBoundingClientRect();
-    const xDibujo = ((evento.clientX - caja.left) / caja.width) * this.ANCHO;
+    const xDibujo = ((evento.clientX - caja.left) / caja.width) * this.ANCHO();
     const px = this.px();
     const i = barras.findIndex((b) => xDibujo < px(b.hasta));
     this.activa.set(i === -1 ? barras.length - 1 : i);

@@ -17,10 +17,10 @@
   </p>
 }
 
-<div class="relative mx-auto max-w-3xl">
+<div class="relative">
   <svg
     class="block w-full rounded"
-    [attr.viewBox]="'0 0 ' + ANCHO + ' ' + ALTO"
+    [attr.viewBox]="'0 0 ' + ANCHO() + ' ' + ALTO"
     role="img"
     tabindex="0"
     aria-label="Mapa de los registros que son anomalía en alguna partición según su intensidad (II, eje horizontal) y su recurrencia (RI, eje vertical). El tamaño de cada círculo es el score del Isolation Forest global. Los que están por encima de los dos cortes son anomalías CIF. Usa las flechas izquierda y derecha para recorrer los círculos."
@@ -165,8 +165,8 @@
       class="pointer-events-none absolute z-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-md"
       [style.top.%]="d.y > ALTO * 0.55 ? null : (d.y / ALTO) * 100 + 5"
       [style.bottom.%]="d.y > ALTO * 0.55 ? 100 - (d.y / ALTO) * 100 + 5 : null"
-      [style.left.%]="d.x > ANCHO * 0.55 ? null : (d.x / ANCHO) * 100 + 3"
-      [style.right.%]="d.x > ANCHO * 0.55 ? 100 - (d.x / ANCHO) * 100 + 3 : null"
+      [style.left.%]="d.x > ANCHO() * 0.55 ? null : (d.x / ANCHO()) * 100 + 3"
+      [style.right.%]="d.x > ANCHO() * 0.55 ? 100 - (d.x / ANCHO()) * 100 + 3 : null"
     >
       <p class="font-medium text-slate-900">
         Registro {{ d.fila.registro }}

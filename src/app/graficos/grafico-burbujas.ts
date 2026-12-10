@@ -2,6 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 
 import type { FilaCif } from '../core/logica/cif';
 import { CortesCif, esAnomaliaCif } from '../core/logica/cortes';
+import { anchoDelDibujo } from './ancho-dibujo';
 import { escalaLineal, extremos } from './escala';
 
 /** Una burbuja: un registro con II. */
@@ -35,7 +36,8 @@ export class GraficoBurbujas {
   readonly filas = input.required<FilaCif[]>();
   readonly cortes = input.required<CortesCif>();
 
-  protected readonly ANCHO = 640;
+  /** Ancho del dibujo: todo el sitio que tiene (ver anchoDelDibujo). */
+  protected readonly ANCHO = anchoDelDibujo();
   protected readonly ALTO = 400;
   /** Radio de los círculos: del score global más bajo al más alto. */
   private readonly RADIO_MIN = 4;
@@ -56,7 +58,12 @@ export class GraficoBurbujas {
 
   protected readonly activa = signal<number | null>(null);
 
-  protected px = escalaLineal(-0.1, 1, this.margen.izquierda, this.ANCHO - this.margen.derecha);
+  private readonly escalaX = computed(() =>
+    escalaLineal(-0.1, 1, this.margen.izquierda, this.ANCHO() - this.margen.derecha),
+  );
+  protected px(ii: number): number {
+    return this.escalaX()(ii);
+  }
   protected py = escalaLineal(-0.1, 1, this.ALTO - this.margen.abajo, this.margen.arriba);
 
   /** Los registros que se dibujan: los que tienen II. */

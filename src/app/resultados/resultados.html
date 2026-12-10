@@ -168,7 +168,7 @@
           }
         </select>
       </label>
-      <div class="max-w-4xl">
+      <div>
         <app-grafico-lineas
           [descripcion]="'Score ' + nombreScore() + ' de cada registro, por número de registro, con el umbral'"
           [series]="serieTiempo()"
@@ -200,7 +200,7 @@
           }
         </select>
       </label>
-      <div class="max-w-4xl">
+      <div>
         <app-grafico-histograma
           [descripcion]="'Histograma del score ' + nombreScore() + ', en barras de 0,01, con el umbral'"
           [barras]="barrasHistograma()"
