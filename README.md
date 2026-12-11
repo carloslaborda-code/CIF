@@ -1,6 +1,6 @@
 # CIF · Contextual Isolation Forest
 
-Aplicación web (Angular 21) que aplica el método del artículo *Contextual Isolation Forests: Contextual anomaly detection in water distribution networks using semantic partitioning* (Saavedra, Arnau, Berna y Calatayud) a CSV de sensores. Funciona entera en el navegador, sin servidor: **los datos no salen del ordenador**.
+Aplicación web (Angular 21) que aplica el método del artículo *Contextual Isolation Forests: Contextual anomaly detection in water distribution networks using semantic partitioning* (Saavedra, Arnau, Berna y Calatayud) a CSV de sensores.
 
 ![Mapa RI–II con los resultados de una red de agua](docs/capturas/06-mapa.png)
 
