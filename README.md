@@ -1,8 +1,12 @@
 # CIF · Contextual Isolation Forest
 
+<<<<<<< HEAD
 Aplicación web (Angular 21) que aplica el método del artículo *Contextual Isolation Forests: Contextual anomaly detection in water distribution networks using semantic partitioning* (Saavedra, Arnau, Berna y Calatayud) a CSV de sensores.
+=======
+Aplicación web (Angular 21) que aplica el método del artículo *Contextual Isolation Forests: Contextual anomaly detection in water distribution networks using semantic partitioning* (Saavedra, Arnau, Berna y Calatayud) a CSV de sensores. Funciona entera en el navegador, sin servidor.
+>>>>>>> 5cc1a94 (Quitar del README los casos concretos y actualizar las capturas)
 
-![Mapa RI–II con los resultados de una red de agua](docs/capturas/06-mapa.png)
+![Mapa RI–II](docs/capturas/06-mapa.png)
 
 ## Índice
 
@@ -22,7 +26,7 @@ Aplicación web (Angular 21) que aplica el método del artículo *Contextual Iso
 
 ## Qué hace
 
-Un Isolation Forest normal dice *si* un momento es raro. El CIF dice además *dónde* y *con qué fuerza*: los sensores se agrupan en **contextos** (formas de mirar la instalación, por ejemplo por magnitud) y cada grupo, o **partición**, tiene su propio Isolation Forest.
+Un Isolation Forest normal dice *si* un momento es raro. El CIF dice además *dónde* y *con qué fuerza*: los sensores se agrupan en **contextos** (formas de mirar la instalación) y cada grupo, o **partición**, tiene su propio Isolation Forest.
 
 Para cada momento (cada fila del CSV) calcula:
 
@@ -56,7 +60,7 @@ Deja la aplicación en `dist/cif/browser/`. Son ficheros estáticos (HTML, JS y 
 
 ## Guía de uso paso a paso
 
-La aplicación es un asistente de cinco pasos. La barra de arriba enseña en qué paso estás y un resumen de cada uno, y deja volver a los anteriores. Las capturas son de una red de agua con 9460 registros y 44 sensores, agrupados en un contexto «Por magnitud» con 5 particiones.
+La aplicación es un asistente de cinco pasos. La barra de arriba enseña en qué paso estás y un resumen de cada uno, y deja volver a los anteriores.
 
 Con **Cargar configuración** y **Guardar configuración** (arriba a la derecha) se guarda todo lo elegido en un JSON. Cargado con el mismo CSV, da exactamente el mismo resultado.
 
@@ -66,8 +70,8 @@ Con **Cargar configuración** y **Guardar configuración** (arriba a la derecha)
 
 Elige cómo vienen los datos y los ficheros (se pueden arrastrar):
 
-- **Una fila por lectura (formato largo):** uno o varios CSV con el momento, el sensor y el valor en cada fila. Se pivotan y se fusionan por tipo. En «Nombres de las columnas del CSV» se cambian los nombres de las columnas si no son los de la Universidad.
-- **Una tabla ya hecha (ya pivotado):** un solo CSV con una fila por momento y una columna por sensor (por ejemplo, el `dataset.csv` que se guarda en el paso 2). Puede no tener columna de fecha: entonces se marca «El CSV no tiene columna de fecha» y cada fila se identifica por su número de registro.
+- **Una fila por lectura (formato largo):** uno o varios CSV con el momento, el sensor y el valor en cada fila. Se pivotan y se fusionan por tipo. En «Nombres de las columnas del CSV» se cambian los nombres de las columnas si el CSV usa otros.
+- **Una tabla ya hecha (ya pivotado):** un solo CSV con una fila por momento y una columna por sensor (como el `dataset.csv` que se guarda en el paso 2). Puede no tener columna de fecha: entonces se marca «El CSV no tiene columna de fecha» y cada fila se identifica por su número de registro.
 
 Pulsa **Leer los datos y continuar**. Si falta algún dato, la tabla no se hace y se dice en qué registros (ver [Datos que faltan](#datos-que-faltan)).
 
@@ -81,13 +85,13 @@ Nada de esto vuelve a leer el CSV:
 - **Procesado de características:** operaciones para crear, juntar o quitar columnas (ver [Preparación de datos](#preparación-de-datos)).
 - **La tabla que se va a analizar:** cuántas filas y columnas tiene. Se puede ver y descargar.
 - **Normalización z-score:** opcional (ver [Normalización z-score](#normalización-z-score)).
-- **Filtro** (solo en formato largo): por tipo de medida (`name`), aulario (`alias`) o sensor (`uid`).
+- **Filtro** (solo en formato largo): por tipo de medida (`name`), alias (`alias`) o sensor (`uid`).
 
 ### Paso 3 · Contextos
 
 ![Paso 3: contextos y particiones](docs/capturas/03-contextos.png)
 
-Un **contexto** es una forma de mirar la instalación (por tipo de medida, por edificio, por zona…) y sus **particiones** son los grupos de sensores que salen al mirarla así. Cada partición tiene un nombre, un peso y sus columnas.
+Un **contexto** es una forma de mirar la instalación y sus **particiones** son los grupos de sensores que salen al mirarla así. Cada partición tiene un nombre, un peso y sus columnas.
 
 Se pueden crear a mano («Contexto vacío» y «+ Partición») o con «Contexto automático», que agrupa las columnas por tipo de medida (formato largo) o por el prefijo de su nombre (tabla ya hecha). Se puede tener más de un contexto. Sin contextos solo se calcula el IF global, sin RI ni II.
 
@@ -143,9 +147,9 @@ La tabla CIF, el resumen por partición y la configuración con el modelo (ver [
 
 ## Analizar otros datos con un modelo ya entrenado
 
-Se entrena con unos datos que se dan por buenos (por ejemplo, enero) y se analizan otros (por ejemplo, febrero) con **los mismos árboles**, sin volver a construirlos. Así se mide cuánto se aparta febrero de lo visto en enero. Hay tres formas:
+Se entrena con unos datos que se dan por buenos y se analizan otros con **los mismos árboles**, sin volver a construirlos. Así se mide cuánto se apartan los datos nuevos de lo visto en el entrenamiento. Hay tres formas:
 
-1. **En el mismo CSV:** en el paso 2, el rango de entrenamiento es enero; se marca «Analizar otro rango con los árboles del entrenamiento» y se elige febrero como rango de ejecución.
+1. **En el mismo CSV:** en el paso 2, el rango de entrenamiento son los datos que se dan por buenos; se marca «Analizar otro rango con los árboles del entrenamiento» y se elige como rango de ejecución el que se quiere analizar.
 2. **Con otro CSV, en la misma sesión:** en «Descargas», «Usar estos árboles con otros datos». Se vuelve al paso 1 para cargar los datos nuevos (o se elige otro rango en el paso 2) y en el paso 4 se pulsa «Analizar con el modelo y ver los resultados».
 3. **Con otro CSV, otro día:** se descarga «Configuración y modelo» (el JSON lleva los árboles) y, más tarde, se carga con «Cargar configuración» antes de leer los datos nuevos.
 
@@ -157,14 +161,14 @@ Los datos de prueba no están en el repositorio (ver [Qué no está en el reposi
 
 ### Formato largo
 
-Con cabecera. Por ejemplo:
+Con cabecera:
 
 ```
 "timestamp","name","uid","value","alias",...
-"2026-10-01T00:00:00.000Z","electricityfacility","6339567","1","Aulario I",...
+"2026-10-01T00:00:00.000Z","agua","1001","12.5","Edificio A",...
 ```
 
-Las columnas `description`, `nombre_interno` y `names` se ignoran. `alias` solo se usa para filtrar por aulario y para `columnas.csv`.
+Las columnas `description`, `nombre_interno` y `names` se ignoran. `alias` solo se usa para filtrar y para `columnas.csv`.
 
 ### Ya pivotado
 
@@ -192,7 +196,7 @@ En el registro 42589 faltan datos (columna "Caudal2 (m³/h)").
 - **Ya pivotado:** el CSV no se carga.
 - **Formato largo:** los huecos aparecen al pivotar, cuando un sensor no tiene lectura en un momento. Se avisa con el registro y el momento («En el registro 5 (2026-10-01T00:20:00.000Z) faltan datos…») y se puede ir al paso 2 para cambiar el filtro o elegir un rango de registros sin huecos.
 
-Si el procesado de características deja celdas vacías (por ejemplo, sacar el día de una columna que no es una fecha), también es un error, que apunta a las operaciones.
+Si el procesado de características deja celdas vacías, también es un error, que apunta a las operaciones.
 
 Todas las columnas tienen que ser numéricas, porque el Isolation Forest solo trabaja con números. Si alguna tiene un valor que no es un número, la tabla no se hace y se dice qué columnas son.
 
@@ -239,7 +243,7 @@ Es la preparación de datos del artículo (`core/logica/preparar.ts` y `fusionar
 
 1. **Procesado de características.** Una lista de operaciones que se aplican una detrás de otra:
    - **Extraer:** saca de una fecha el día, el mes, el año, la hora, el minuto o el día de la semana (1 = lunes … 7 = domingo), o un trozo de un texto.
-   - **Combinar:** junta dos columnas en una nueva (`zona1` y `bomba` → `zona1_bomba`).
+   - **Combinar:** junta dos columnas en una nueva, unidas con `_`.
    - **Eliminar:** quita una columna.
    - **Añadir:** crea una columna con el mismo valor en todas las filas.
 
@@ -270,7 +274,7 @@ Además:
 
 - **Todas las columnas** de la tabla que recibe el IF, después del procesado.
 - **Desviación poblacional (÷N)**, como `StandardScaler` de scikit-learn. Una columna constante (desviación 0) queda a 0.
-- **Parámetros:** la media y la desviación pueden ser las del rango de entrenamiento o unas guardadas («Cargar parámetros…»). Así, febrero se normaliza con los parámetros de enero y todo tiene la misma forma estadística. Si a los parámetros les falta una columna de la tabla, es un error; si traen columnas de más, se avisa. Los parámetros cargados se mantienen al cambiar de CSV.
+- **Parámetros:** la media y la desviación pueden ser las del rango de entrenamiento o unas guardadas («Cargar parámetros…»). Así, unos datos nuevos se normalizan igual que los de entrenamiento y todo tiene la misma forma estadística. Si a los parámetros les falta una columna de la tabla, es un error; si traen columnas de más, se avisa. Los parámetros cargados se mantienen al cambiar de CSV.
 - **Ficheros:** `parametros_zscore.csv` (`columna;media;desviacion`, con todas las cifras) y `dataset_normalizado.csv`. Este último se puede volver a cargar como «Una tabla ya hecha» sin normalizar otra vez.
 
 ## CSV y JSON de salida
@@ -279,8 +283,8 @@ Además:
 |---|---|---|
 | `dataset.csv` | Paso 2 (solo con CSV largo) | El dataset en columnas para volver a cargarlo como «Una tabla ya hecha» sin pivotar otra vez: columnas `tipo_uid`, con el filtro y el rango aplicados, sin procesado. Solo se guarda si no le faltan datos. Al cargarlo da lo mismo que el CSV largo |
 | `1_pivotado.csv` | Paso 2 | Una fila por momento y una columna por sensor, sin separar por tipo |
-| `2_fusionado.csv` | Paso 2 | La tabla preparada: columnas `tipo_uid` (p. ej. `electricityfacility_6339567`) más las del procesado. Sin z-score. Se puede cargar directamente en el visualizador de Emilia |
-| `columnas.csv` | Paso 2 | Qué sensor y qué aulario hay detrás de cada columna |
+| `2_fusionado.csv` | Paso 2 | La tabla preparada: columnas `tipo_uid` más las del procesado. Sin z-score. Se puede cargar directamente en el visualizador de Emilia |
+| `columnas.csv` | Paso 2 | Qué sensor y qué alias hay detrás de cada columna |
 | `parametros_zscore.csv` | Paso 2 (con z-score) | Media y desviación de cada columna (`columna;media;desviacion`). Se puede volver a cargar para normalizar otros datos igual |
 | `dataset_normalizado.csv` | Paso 2 (con z-score) | La tabla que recibe el IF, normalizada, con todas las cifras y punto decimal |
 | `4_cif_semilla-N.csv` | Paso 5 | Tabla CIF: `registro`, `timestamp` (solo si hay fecha), `anomalia` (global), `anomalia_cif`, `score`, `ii`, `ri` y el valor de cada partición. II y las particiones donde no es anomalía van en blanco |
@@ -302,7 +306,7 @@ src/app/
 │       ├── rango.ts                     rangos de entrenamiento y de ejecución
 │       ├── preparar.ts                  procesado de características
 │       ├── normalizar.ts                z-score y sus parámetros
-│       ├── filtrar.ts                   filtro por tipo, sensor y aulario; columnas.csv
+│       ├── filtrar.ts                   filtro por tipo, sensor y alias; columnas.csv
 │       ├── contextos.ts                 contextos, particiones y su validación
 │       ├── semilla.ts                   generador con semilla y sustitución de Math.random
 │       ├── cortes.ts                    cortes de RI e II y anomalía CIF
@@ -334,7 +338,7 @@ Los gráficos no usan librería a propósito:
 
 ## Qué no está en el repositorio
 
-- **Los datos** (`datasets/`): los CSV de sensores de la Universidad de Alicante ocupan más de 1 GB y GitHub no admite ficheros de más de 100 MB. Para probar la aplicación hay que usar un CSV propio con uno de los formatos de [CSV de entrada](#csv-de-entrada).
+- **Los datos** (`datasets/`): los CSV de sensores ocupan más de 1 GB y GitHub no admite ficheros de más de 100 MB. Para probar la aplicación hay que usar un CSV propio con uno de los formatos de [CSV de entrada](#csv-de-entrada).
 - **Las pruebas automáticas** (`pruebas/`): por eso `npm test` y `npm run comparar` no funcionan en una copia clonada.
 
 ## Créditos y licencia
