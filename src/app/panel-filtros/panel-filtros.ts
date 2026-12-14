@@ -40,7 +40,7 @@ export class PanelFiltros {
   /** Título y explicación de cada lista. */
   protected readonly campos: { campo: CampoFiltro; titulo: string }[] = [
     { campo: 'tipos', titulo: 'Tipo (name)' },
-    { campo: 'alias', titulo: 'Aulario (alias)' },
+    { campo: 'alias', titulo: 'Alias' },
     { campo: 'ids', titulo: 'Sensor (uid)' },
   ];
 

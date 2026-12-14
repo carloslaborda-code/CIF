@@ -172,9 +172,6 @@
                     : 'Elige el fichero CSV o arrástralo aquí'
                 }}
               </span>
-              <span class="text-sm text-slate-600">
-                Los datos no salen de tu ordenador: todo se calcula en el navegador.
-              </span>
               <!-- multiple deja elegir varios CSV a la vez (solo en formato largo) -->
               <input
                 type="file"
@@ -210,8 +207,7 @@
               <summary>Nombres de las columnas del CSV</summary>
               <div class="plegable-contenido">
                 <p class="text-sm text-slate-600">
-                  Ya vienen puestos los de los ficheros de la Universidad. Cámbialos solo si tu CSV
-                  usa otros.
+                  Cámbialos si tu CSV usa otros nombres.
                 </p>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                   <label class="etiqueta">
@@ -230,9 +226,9 @@
                     Tipo de medida
                     <input class="campo" name="tipo" [(ngModel)]="parametros.tipo" />
                   </label>
-                  <!-- Opcional: si se deja en blanco no se lee y no se puede filtrar por aulario -->
+                  <!-- Opcional: si se deja en blanco no se lee y no se puede filtrar por alias -->
                   <label class="etiqueta">
-                    Aulario o edificio <span class="font-normal text-slate-600">(opcional)</span>
+                    Alias <span class="font-normal text-slate-600">(opcional)</span>
                     <input class="campo" name="alias" [(ngModel)]="parametros.alias" />
                   </label>
                 </div>
@@ -302,8 +298,8 @@
             <h3 class="text-base font-semibold text-slate-900">Entrenamiento</h3>
             <p class="ayuda">
               Los registros con los que se construyen los árboles y se calculan la media y la
-              desviación del z-score. Tienen que ser datos que se dan por buenos (por ejemplo,
-              enero) y sin huecos.
+              desviación del z-score. Tienen que ser datos que se dan por buenos y sin
+              huecos.
               @if (!rangoEjecucion()) {
                 Si no se activa el rango de ejecución, son también los que se analizan.
               }
@@ -330,7 +326,7 @@
                 </span>
                 <span class="block text-sm text-slate-600">
                   Los árboles no se reconstruyen: miden cuánto se aparta cada registro de lo que
-                  se ha visto en el entrenamiento (por ejemplo, febrero con los árboles de enero).
+                  se ha visto en el entrenamiento.
                   El z-score se aplica con la media y la desviación del entrenamiento.
                 </span>
               </span>
@@ -558,8 +554,7 @@
                     <span class="font-mono text-slate-600">({{ c.fichero }}, {{ c.parametros.length }} columnas)</span>
                   }
                   <span class="block text-slate-600">
-                    Por ejemplo, los de enero para normalizar febrero: así todo tiene la misma forma
-                    estadística. Tienen que traer todas las columnas de la tabla.
+                    Tienen que traer todas las columnas de la tabla.
                   </span>
                 </span>
               </label>
@@ -670,7 +665,7 @@
               </span>
             </h2>
             <p class="ayuda">
-              Opcional. Marca los tipos de medida, aularios y sensores que quieres analizar y pulsa
+              Opcional. Marca los tipos de medida, alias y sensores que quieres analizar y pulsa
               «Aplicar filtros». No hace falta volver a leer el CSV.
             </p>
           </div>
@@ -701,8 +696,7 @@
               Contextos y particiones
             </h2>
             <p class="ayuda">
-              Un <strong>contexto</strong> es una forma de mirar la instalación (por tipo de medida,
-              por edificio, por zona…) y sus <strong>particiones</strong> son los grupos de sensores
+              Un <strong>contexto</strong> es una forma de mirar la instalación y sus <strong>particiones</strong> son los grupos de sensores
               que salen al mirarla así. Cada partición tiene su propio Isolation Forest, y con eso
               se sabe en qué grupos aparece una anomalía.
             </p>
@@ -886,7 +880,7 @@
                 @if (!parametrosIF.quitarConstantes) {
                   <strong>⚠ Desactivado.</strong>
                 }
-                Una columna que vale lo mismo en todas las filas (por ejemplo, un sensor apagado)
+                Una columna que vale lo mismo en todas las filas
                 acerca todos los scores a 0,5, también los de las anomalías, que entonces no llegan
                 al umbral. Quitarlas no cambia qué filas son raras.
               </p>

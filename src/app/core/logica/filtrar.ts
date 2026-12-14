@@ -131,7 +131,7 @@ export function columnasACsv(columnas: string[], lecturas: Lectura[]): string {
   }
   return Papa.unparse(
     {
-      fields: ['columna', 'tipo', 'uid', 'aulario'],
+      fields: ['columna', 'tipo', 'uid', 'alias'],
       data: columnas.map((c) => {
         const i = info.get(c);
         return [c, i?.tipo ?? '', i?.id ?? '', i?.alias ?? ''];

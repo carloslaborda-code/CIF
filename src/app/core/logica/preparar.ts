@@ -304,7 +304,7 @@ export function comprobarNumerica(tabla: TablaPivotada): void {
   throw new Error(
     `${una ? 'La columna' : 'Las columnas'} ${nombres} ${una ? 'tiene' : 'tienen'} ` +
       'valores que no son números. El Isolation Forest solo trabaja con números: ' +
-      'revisa el CSV (por ejemplo, decimales mal escritos) o las operaciones del procesado.',
+      'revisa el CSV o las operaciones del procesado.',
   );
 }
 

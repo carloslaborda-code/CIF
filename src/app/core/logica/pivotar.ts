@@ -94,7 +94,7 @@ export const COLUMNA_REGISTRO = 'registro';
 export function validarParametros(p: ParametrosColumnas): string | null {
   // Ningún campo del formulario puede quedarse en blanco, salvo el alias, que es opcional.
   if ([p.timestamp, p.id, p.valor, p.tipo].some((n) => n.trim() === '')) {
-    return 'Rellena todos los nombres de columna (el de aulario es opcional).';
+    return 'Rellena todos los nombres de columna (el de alias es opcional).';
   }
   const nombres = nombresDeColumnas(p).map((n) => n.trim());
 

@@ -11,8 +11,7 @@
   <div class="rounded-xl border-2 border-dashed border-slate-300 px-6 py-8 text-center">
     <p class="text-base font-semibold text-slate-900">Todavía no hay contextos</p>
     <p class="ayuda mx-auto max-w-xl">
-      Lo más rápido es empezar con el contexto automático y, si quieres, añadir otro a mano (por
-      ejemplo, por edificio o por zona) eligiendo las columnas de cada partición.
+      Lo más rápido es empezar con el contexto automático y, si quieres, añadir otro a mano eligiendo las columnas de cada partición.
     </p>
   </div>
 }
@@ -134,12 +133,11 @@
                     <div class="flex flex-wrap items-end gap-2">
                       <!-- Escribe "Z1", "pres", etc. y marca de golpe todas las que coinciden -->
                       <label class="etiqueta">
-                        Buscar columnas o aulario
+                        Buscar columnas o alias
                         <input
                           class="campo sm:w-72"
                           [ngModel]="filtro()"
                           (ngModelChange)="filtro.set($event)"
-                          placeholder="Por ejemplo: Z1, Aulario…"
                         />
                       </label>
                       <button
